@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" targetNamespace="http://www.w3.org/XML/1998/namespace" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+  <xsd:import namespace="http://www.idpf.org/2007/ops" schemaLocation="epub.xsd"/>
+  <xsd:import namespace="http://www.w3.org/1999/xhtml" schemaLocation="epub-xhtml5.xsd"/>
+  <xsd:attribute name="lang" type="xsd:language"/>
+</xsd:schema>
