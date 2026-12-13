@@ -48,7 +48,7 @@ def validate_epub_xhtml():
             return
 
         xsd = ""
-        with open(os.path.join(os.getcwd(), "modified-xhtml1-strict.xsd"), "r", encoding="utf-8") as file:
+        with open(os.path.join(os.getcwd(), "epub-xhtml5.xsd"), "r", encoding="utf-8") as file:
             xsd = file.read().encode("utf-8")
 
         parser = etree.XMLParser(schema = etree.XMLSchema(etree.XML(xsd)))
@@ -63,48 +63,118 @@ def validate_epub_xhtml():
                         xhtml_bytes = file.read()
                         xhtml = xhtml_bytes.decode("utf-8")
 
-                        # lxmlにおける名前空間付きの属性への対応方法が分からなかったので、
-                        # 名前空間付きの属性を削除
-                        xhtml_bytes = re.sub(' +[a-zA-Z]+:[a-zA-Z]+="[^"]+"', "", xhtml).encode("utf-8")
+                        # print(xhtml)
 
-                        root = etree.fromstring(xhtml_bytes, parser)
+                        # JavaScriptコードを削除
+                        xhtml = re.sub("(<script[^>]*>).+(</script>)", "\\1\\2", xhtml, flags=re.DOTALL)
 
-                        # text = "".join(root.itertext()) # HTMLアンエスケープした文字が返されてしまいます。
+                        # CSSを削除
+                        xhtml = re.sub("(<style[^>]*>).+(</style>)", "\\1\\2", xhtml, flags=re.DOTALL)
+
+                        logic_attributes = [
+                            "multiple",
+                            "checked",
+                            "disabled",
+                            "readonly",
+                            "required",
+                            "inert",
+                            "popover",
+                            "open",
+                            "shadowrootclonable",
+                            "shadowrootcustomelementregistry",
+                            "shadowrootdelegatesfocus",
+                            "shadowrootreferencetarget",
+                            "shadowrootserializable",
+                            "headingreset",
+                            "compact",
+                            "reversed",
+                            "attributionsrc",
+                            "autoplay",
+                            "controls",
+                            "loop",
+                            "muted",
+                            "ismap",
+                            "disablepictureinpicture",
+                            "disableremoteplayback",
+                            "playsinline",
+                            "browsingtopics",
+                            "declare",
+                            "async",
+                            "defer",
+                            "nomodule",
+                            "autofocus",
+                            "formnovalidate",
+                            "novalidate"
+                        ]
+                        for logic_attribute in logic_attributes:
+                            xhtml = re.sub(" (" + logic_attribute + ")([ \\t\\r\\n>])", ' \\1="\\1"\\2', xhtml, flags=re.DOTALL)
+
+                        # print(xhtml)
+
+                        root = etree.fromstring(xhtml.encode("utf-8"), parser)
+
+                        # text = "".join(root.itertext()) # XMLアンエスケープした文字が返されてしまいます。
 
                         text = xhtml
 
                         # XML宣言文を削除
-                        text = re.sub("<\\?xml[^>]*>", "", text)
+                        text = re.sub("<\\?xml[^>]*>", "", text, flags=re.DOTALL)
+                        #
+                        # 宣言文を削除
+                        text = re.sub("<![a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
+                        #
+                        # CSSを削除
+                        text = re.sub("<style[^>]*>.+</style>", "", text, flags=re.DOTALL)
+                        #
+                        # JavaScriptコードを削除
+                        text = re.sub("<script[^>]*>.+</script>", "", text, flags=re.DOTALL)
+                        #
+                        # svgタグとSVGを削除
+                        text = re.sub("<svg[^>]*>.+</svg>", "", text, flags=re.DOTALL)
+                        #
+                        # mathタグとMathMLを削除
+                        text = re.sub("<math[^>]*>.+</math>", "", text, flags=re.DOTALL)
                         #
                         # タグを削除
                         #
                         # 開始タグを削除
-                        text = re.sub("<[a-zA-Z][^>]*>", "", text)
+                        text = re.sub("<[a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
                         # 終了タグを削除
-                        text = re.sub("</[a-zA-Z][^>]*>", "", text)
+                        text = re.sub("</[a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
+                        #
+                        # コメントを削除
+                        text = re.sub("<!--.+-->", "", text, flags=re.DOTALL)
 
                         # print(text)
 
-                        if re.search("'", text):
-                            message_string_var.set(xhtml_file_name + ": HTMLエスケープされていません。: '")
-                            print(text)
-                            return
-                        elif re.search('"', text):
-                            message_string_var.set(xhtml_file_name + ': HTMLエスケープされていません。: "')
-                            print(text)
-                            return
-                        elif re.search("<", text):
-                            message_string_var.set(xhtml_file_name + ": HTMLエスケープされていません。: <")
-                            print(text)
-                            return
-                        elif re.search(">", text):
-                            message_string_var.set(xhtml_file_name + ": HTMLエスケープされていません。: >")
-                            print(text)
-                            return
-                        elif re.search("&[^#aqgl]", text):
-                            message_string_var.set(xhtml_file_name + ": HTMLエスケープされていません。: &")
-                            print(text)
-                            return
+                        lines = text.splitlines()
+
+                        line_number = 0
+
+                        for line in lines:
+
+                            line_number = line_number + 1
+
+                            if re.search("'", line):
+                                message_string_var.set(xhtml_file_name + ": " + str(line_number) + "行目: HTMLエスケープされていません。: ': " + line)
+                                # print(line)
+                                return
+                            elif re.search('"', line):
+                                message_string_var.set(xhtml_file_name + ': ' + str(line_number) + '行目: HTMLエスケープされていません。: ": ' + line)
+                                # print(line)
+                                return
+                            elif re.search("<", line):
+                                message_string_var.set(xhtml_file_name + ": " + str(line_number) + "行目: HTMLエスケープされていません。: <: " + line)
+                                # print(line)
+                                return
+                            elif re.search(">", line):
+                                message_string_var.set(xhtml_file_name + ": " + str(line_number) + "行目: HTMLエスケープされていません。: >: " + line)
+                                # print(line)
+                                return
+                            elif re.search("&[^#aqgl]", line):
+                                message_string_var.set(xhtml_file_name + ": " + str(line_number) + "行目: HTMLエスケープされていません。: &: " + line)
+                                # print(line)
+                                return
 
         message_string_var.set(epub + "内のXHTMLにエラーは無いようです。")
 
