@@ -9,24 +9,24 @@ import zipfile
 
 root = tkinter.Tk()
 root.geometry("800x300")
-root.title("XMLチェッカー")
+root.title("XHTML5チェッカー")
 
-xml_string_var = tkinter.StringVar()
-xml_string_var.set("")
+xhtml_string_var = tkinter.StringVar()
+xhtml_string_var.set("")
 
-xml_label = tkinter.Label(root, textvariable=xml_string_var)
-xml_label.place(x=10, y=40)
+xhtml_label = tkinter.Label(root, textvariable=xhtml_string_var)
+xhtml_label.place(x=10, y=40)
 
-# XMLファイル選択ボタンが押された時の処理
+# XHTMLファイル選択ボタンが押された時の処理
 def select_epub():
     try:
-        xml_string_var.set(filedialog.askopenfilename(title="XMLファイル選択", multiple=False, filetypes=[("File", ".*")], initialdir=os.path.expanduser("~")))
+        xhtml_string_var.set(filedialog.askopenfilename(title="XHTMLファイル選択", multiple=False, filetypes=[("XHTML", ".*")], initialdir=os.path.expanduser("~")))
     except Exception as exception:
         messagebox.showerror(exception.__class__.__name__, str(exception))
         raise
 
-xml_select_button = tkinter.Button(root, text="XMLファイル選択", command=select_epub)
-xml_select_button.place(x=10, y=10)
+xhtml_select_button = tkinter.Button(root, text="XHTMLファイル選択", command=select_epub)
+xhtml_select_button.place(x=10, y=10)
 
 message_string_var = tkinter.StringVar()
 message_string_var.set("")
@@ -34,17 +34,17 @@ message_string_var.set("")
 message_label = tkinter.Label(root, textvariable=message_string_var)
 message_label.place(x=10, y=120)
 
-# XMLチェックボタンが押された時の処理
-def validate_xml():
-    xml_file_path = ""
+# XHTMLチェックボタンが押された時の処理
+def validate_xhtml():
+    xhtml_file_path = ""
     try:
-        xml_file_path = xml_string_var.get()
+        xhtml_file_path = xhtml_string_var.get()
 
-        if xml_file_path == "":
-            message_string_var.set("XMLファイルを選択してください。")
+        if xhtml_file_path == "":
+            message_string_var.set("XHTMLファイルを選択してください。")
             return
-        if os.path.exists(xml_file_path) == False:
-            message_string_var.set("XMLファイルを選択し直してください。")
+        if os.path.exists(xhtml_file_path) == False:
+            message_string_var.set("XHTMLファイルを選択し直してください。")
             return
 
         xsd = ""
@@ -55,17 +55,25 @@ def validate_xml():
 
         parser = etree.XMLParser(schema = etree.XMLSchema(etree.XML(xsd)))
 
-        with open(xml_file_path, "rb") as file:
-            xml_bytes = file.read()
-            xml = xml_bytes.decode("utf-8")
+        with open(xhtml_file_path, "rb") as file:
+            xhtml_bytes = file.read()
+            xhtml = xhtml_bytes.decode("utf-8")
 
-            # print(xml)
+            # print(xhtml)
 
             # JavaScriptコードを削除
-            xml = re.sub("(<script[^>]*>).+(</script>)", "\\1\\2", xml, flags=re.DOTALL)
-
-            # CSSを削除
-            xml = re.sub("(<style[^>]*>).+(</style>)", "\\1\\2", xml, flags=re.DOTALL)
+            # CSSコードを削除
+            # SVGを削除
+            # MathMLを削除
+            #
+            delete_content_tags = [
+                "script",
+                "style",
+                "svg",
+                "math"
+            ]
+            for delete_content_tag in delete_content_tags:
+                xhtml = re.sub("(<" + delete_content_tag + "[^>]*>).+(</" + delete_content_tag + ">)", "\\1\\2", xhtml, flags=re.DOTALL)
 
             logic_attributes = [
                 "multiple",
@@ -103,15 +111,15 @@ def validate_xml():
                 "novalidate"
             ]
             for logic_attribute in logic_attributes:
-                xml = re.sub(" (" + logic_attribute + ")([ \\t\\r\\n>])", ' \\1="\\1"\\2', xml, flags=re.DOTALL)
+                xhtml = re.sub(" (" + logic_attribute + ")([ \\t\\r\\n>])", ' \\1="\\1"\\2', xhtml, flags=re.DOTALL)
 
-            # print(xml)
+            # print(xhtml)
 
-            root = etree.fromstring(xml.encode("utf-8"), parser)
+            root = etree.fromstring(xhtml.encode("utf-8"), parser)
 
             # text = "".join(root.itertext()) # XMLアンエスケープした文字が返されてしまいます。
 
-            text = xml
+            text = xhtml
 
             # XML宣言文を削除
             text = re.sub("<\\?xml[^>]*>", "", text, flags=re.DOTALL)
@@ -119,17 +127,8 @@ def validate_xml():
             # 宣言文を削除
             text = re.sub("<![a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
             #
-            # CSSを削除
-            text = re.sub("<style[^>]*>.+</style>", "", text, flags=re.DOTALL)
-            #
-            # JavaScriptコードを削除
-            text = re.sub("<script[^>]*>.+</script>", "", text, flags=re.DOTALL)
-            #
-            # SVGを削除
-            text = re.sub("<svg[^>]*>.+</svg>", "", text, flags=re.DOTALL)
-            #
-            # MathMLを削除
-            text = re.sub("<math[^>]*>.+</math>", "", text, flags=re.DOTALL)
+            # コメントを削除
+            text = re.sub("<!--.+-->", "", text, flags=re.DOTALL)
             #
             # タグを削除
             #
@@ -137,9 +136,6 @@ def validate_xml():
             text = re.sub("<[a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
             # 終了タグを削除
             text = re.sub("</[a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
-            #
-            # コメントを削除
-            text = re.sub("<!--.+-->", "", text, flags=re.DOTALL)
 
             # print(text)
 
@@ -148,32 +144,32 @@ def validate_xml():
             for line in lines:
 
                 if re.search("'", line):
-                    message_string_var.set(xml_file_path + ": HTMLエスケープされていません。: ': " + line)
+                    message_string_var.set(xhtml_file_path + ": HTMLエスケープされていません。: ': " + line)
                     # print(line)
                     return
                 elif re.search('"', line):
-                    message_string_var.set(xml_file_path + ': HTMLエスケープされていません。: ": ' + line)
+                    message_string_var.set(xhtml_file_path + ': HTMLエスケープされていません。: ": ' + line)
                     # print(line)
                     return
                 elif re.search("<", line):
-                    message_string_var.set(xml_file_path + ": HTMLエスケープされていません。: <: " + line)
+                    message_string_var.set(xhtml_file_path + ": HTMLエスケープされていません。: <: " + line)
                     # print(line)
                     return
                 elif re.search(">", line):
-                    message_string_var.set(xml_file_path + ": HTMLエスケープされていません。: >: " + line)
+                    message_string_var.set(xhtml_file_path + ": HTMLエスケープされていません。: >: " + line)
                     # print(line)
                     return
                 elif re.search("&[^#aqgl]", line):
-                    message_string_var.set(xml_file_path + ": HTMLエスケープされていません。: &: " + line)
+                    message_string_var.set(xhtml_file_path + ": HTMLエスケープされていません。: &: " + line)
                     # print(line)
                     return
 
-        message_string_var.set(xml_file_path + "にエラーは無いようです。")
+        message_string_var.set(xhtml_file_path + "にエラーは無いようです。")
 
     except Exception as exception:
-        message_string_var.set(xml_file_path + ": " + str(exception))
+        message_string_var.set(xhtml_file_path + ": " + str(exception))
 
-validate_xml_button = tkinter.Button(root, text="XMLチェック", command=validate_xml)
-validate_xml_button.place(x=10, y=80)
+validate_xhtml_button = tkinter.Button(root, text="XHTMLチェック", command=validate_xhtml)
+validate_xhtml_button.place(x=10, y=80)
 
 root.mainloop()
