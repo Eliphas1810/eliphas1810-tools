@@ -66,10 +66,18 @@ def validate_epub_xhtml():
                         # print(xhtml)
 
                         # JavaScriptコードを削除
-                        xhtml = re.sub("(<script[^>]*>).+(</script>)", "\\1\\2", xhtml, flags=re.DOTALL)
-
                         # CSSを削除
-                        xhtml = re.sub("(<style[^>]*>).+(</style>)", "\\1\\2", xhtml, flags=re.DOTALL)
+                        # SVGを削除
+                        # MathMLを削除
+                        #
+                        delete_content_tags = [
+                            "script",
+                            "style",
+                            "svg",
+                            "math"
+                        ]
+                        for delete_content_tag in delete_content_tags:
+                            xhtml = re.sub("(<" + delete_content_tag + "[^>]*>).+(</" + delete_content_tag + ">)", "\\1\\2", xhtml, flags=re.DOTALL)
 
                         logic_attributes = [
                             "multiple",
@@ -123,17 +131,8 @@ def validate_epub_xhtml():
                         # 宣言文を削除
                         text = re.sub("<![a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
                         #
-                        # CSSを削除
-                        text = re.sub("<style[^>]*>.+</style>", "", text, flags=re.DOTALL)
-                        #
-                        # JavaScriptコードを削除
-                        text = re.sub("<script[^>]*>.+</script>", "", text, flags=re.DOTALL)
-                        #
-                        # svgタグとSVGを削除
-                        text = re.sub("<svg[^>]*>.+</svg>", "", text, flags=re.DOTALL)
-                        #
-                        # mathタグとMathMLを削除
-                        text = re.sub("<math[^>]*>.+</math>", "", text, flags=re.DOTALL)
+                        # コメントを削除
+                        text = re.sub("<!--.+-->", "", text, flags=re.DOTALL)
                         #
                         # タグを削除
                         #
@@ -141,9 +140,6 @@ def validate_epub_xhtml():
                         text = re.sub("<[a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
                         # 終了タグを削除
                         text = re.sub("</[a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
-                        #
-                        # コメントを削除
-                        text = re.sub("<!--.+-->", "", text, flags=re.DOTALL)
 
                         # print(text)
 
@@ -156,23 +152,23 @@ def validate_epub_xhtml():
                             line_number = line_number + 1
 
                             if re.search("'", line):
-                                message_string_var.set(xhtml_file_name + ": " + str(line_number) + "行目: HTMLエスケープされていません。: ': " + line)
+                                message_string_var.set(xhtml_file_name + ": HTMLエスケープされていません。: ': " + line)
                                 # print(line)
                                 return
                             elif re.search('"', line):
-                                message_string_var.set(xhtml_file_name + ': ' + str(line_number) + '行目: HTMLエスケープされていません。: ": ' + line)
+                                message_string_var.set(xhtml_file_name + ': HTMLエスケープされていません。: ": ' + line)
                                 # print(line)
                                 return
                             elif re.search("<", line):
-                                message_string_var.set(xhtml_file_name + ": " + str(line_number) + "行目: HTMLエスケープされていません。: <: " + line)
+                                message_string_var.set(xhtml_file_name + ": HTMLエスケープされていません。: <: " + line)
                                 # print(line)
                                 return
                             elif re.search(">", line):
-                                message_string_var.set(xhtml_file_name + ": " + str(line_number) + "行目: HTMLエスケープされていません。: >: " + line)
+                                message_string_var.set(xhtml_file_name + ": HTMLエスケープされていません。: >: " + line)
                                 # print(line)
                                 return
                             elif re.search("&[^#aqgl]", line):
-                                message_string_var.set(xhtml_file_name + ": " + str(line_number) + "行目: HTMLエスケープされていません。: &: " + line)
+                                message_string_var.set(xhtml_file_name + ": HTMLエスケープされていません。: &: " + line)
                                 # print(line)
                                 return
 
