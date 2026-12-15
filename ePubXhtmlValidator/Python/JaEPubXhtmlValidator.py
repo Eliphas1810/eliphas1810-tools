@@ -89,131 +89,134 @@ def validate_epub_xhtml():
             # .epubファイルを展開
             # zip展開
             with zipfile.ZipFile(epub) as zip_file:
+
                 for file_name in zip_file.namelist():
+
                     if re.match("^.+\\.[xX][hH][tT][mM][lL]$", file_name):
                         current_xhtml = file_name
 
+                        xhtml = ""
                         with zip_file.open(file_name) as file:
                             xhtml_bytes = file.read()
                             xhtml = xhtml_bytes.decode("utf-8")
 
-                            # JavaScriptコードを削除
-                            # CSSを削除
-                            # SVGを削除
-                            # MathMLを削除
-                            #
-                            delete_content_tags = [
-                                "script",
-                                "style",
-                                "svg",
-                                "math"
-                            ]
-                            for delete_content_tag in delete_content_tags:
-                                xhtml = re.sub("(<" + delete_content_tag + "[^>]*>).+(</" + delete_content_tag + ">)", "\\1\\2", xhtml, flags=re.DOTALL)
+                        # JavaScriptコードを削除
+                        # CSSを削除
+                        # SVGを削除
+                        # MathMLを削除
+                        #
+                        delete_content_tags = [
+                            "script",
+                            "style",
+                            "svg",
+                            "math"
+                        ]
+                        for delete_content_tag in delete_content_tags:
+                            xhtml = re.sub("(<" + delete_content_tag + "[^>]*>).+(</" + delete_content_tag + ">)", "\\1\\2", xhtml, flags=re.DOTALL)
 
-                            # 論理属性をXML形式に置換
-                            #
-                            # ただし、英文の英単語を誤置換
-                            #
-                            logic_attributes = [
-                                "multiple",
-                                "checked",
-                                "disabled",
-                                "readonly",
-                                "required",
-                                "inert",
-                                "popover",
-                                "open",
-                                "shadowrootclonable",
-                                "shadowrootcustomelementregistry",
-                                "shadowrootdelegatesfocus",
-                                "shadowrootreferencetarget",
-                                "shadowrootserializable",
-                                "headingreset",
-                                "compact",
-                                "reversed",
-                                "attributionsrc",
-                                "autoplay",
-                                "controls",
-                                "loop",
-                                "muted",
-                                "ismap",
-                                "disablepictureinpicture",
-                                "disableremoteplayback",
-                                "playsinline",
-                                "browsingtopics",
-                                "declare",
-                                "async",
-                                "defer",
-                                "nomodule",
-                                "autofocus",
-                                "formnovalidate",
-                                "novalidate"
-                            ]
-                            for logic_attribute in logic_attributes:
-                                xhtml = re.sub(" (" + logic_attribute + ")([ \\t\\r\\n>])", ' \\1="\\1"\\2', xhtml, flags=re.DOTALL)
+                        # 論理属性をXML形式に置換
+                        #
+                        # ただし、英文の英単語を誤置換
+                        #
+                        logic_attributes = [
+                            "multiple",
+                            "checked",
+                            "disabled",
+                            "readonly",
+                            "required",
+                            "inert",
+                            "popover",
+                            "open",
+                            "shadowrootclonable",
+                            "shadowrootcustomelementregistry",
+                            "shadowrootdelegatesfocus",
+                            "shadowrootreferencetarget",
+                            "shadowrootserializable",
+                            "headingreset",
+                            "compact",
+                            "reversed",
+                            "attributionsrc",
+                            "autoplay",
+                            "controls",
+                            "loop",
+                            "muted",
+                            "ismap",
+                            "disablepictureinpicture",
+                            "disableremoteplayback",
+                            "playsinline",
+                            "browsingtopics",
+                            "declare",
+                            "async",
+                            "defer",
+                            "nomodule",
+                            "autofocus",
+                            "formnovalidate",
+                            "novalidate"
+                        ]
+                        for logic_attribute in logic_attributes:
+                            xhtml = re.sub(" (" + logic_attribute + ")([ \\t\\r\\n>])", ' \\1="\\1"\\2', xhtml, flags=re.DOTALL)
 
-                            root = etree.fromstring(xhtml.encode("utf-8"), parser)
+                        root = etree.fromstring(xhtml.encode("utf-8"), parser)
 
-                            # 論理属性のXML形式への置換による英文の英単語を誤置換を復元し直し
-                            #
-                            for logic_attribute in logic_attributes:
-                                xhtml = re.sub(' (' + logic_attribute + ')="' + logic_attribute + '"([ \\t\\r\\n>])', ' \\1\\2', xhtml, flags=re.DOTALL)
+                        # 論理属性のXML形式への置換による英文の英単語を誤置換を復元し直し
+                        #
+                        for logic_attribute in logic_attributes:
+                            xhtml = re.sub(' (' + logic_attribute + ')="' + logic_attribute + '"([ \\t\\r\\n>])', ' \\1\\2', xhtml, flags=re.DOTALL)
 
-                            # text = "".join(root.itertext()) # XMLアンエスケープした文字が返されてしまいます。
+                        # text = "".join(root.itertext()) # XMLアンエスケープした文字が返されてしまいます。
 
-                            text = xhtml
+                        text = xhtml
 
-                            # XML宣言文を削除
-                            text = re.sub("<\\?xml[^>]*>", "", text, flags=re.DOTALL)
-                            #
-                            # 宣言文を削除
-                            text = re.sub("<![a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
-                            #
-                            # コメントを削除
-                            text = re.sub("<!--.+-->", "", text, flags=re.DOTALL)
-                            #
-                            # タグを削除
-                            #
-                            # 開始タグを削除
-                            text = re.sub("<[a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
-                            # 終了タグを削除
-                            text = re.sub("</[a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
+                        # XML宣言文を削除
+                        text = re.sub("<\\?xml[^>]*>", "", text, flags=re.DOTALL)
+                        #
+                        # 宣言文を削除
+                        text = re.sub("<![a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
+                        #
+                        # コメントを削除
+                        text = re.sub("<!--.+-->", "", text, flags=re.DOTALL)
+                        #
+                        # タグを削除
+                        #
+                        # 開始タグを削除
+                        text = re.sub("<[a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
+                        # 終了タグを削除
+                        text = re.sub("</[a-zA-Z][^>]*>", "", text, flags=re.DOTALL)
 
-                            lines = text.splitlines()
+                        lines = text.splitlines()
 
-                            for line in lines:
+                        for line in lines:
 
-                                if re.search("'", line):
-                                    message_string_var.set("NG: 'がHTMLエスケープされていません。")
-                                    current_epub_string_var.set(current_epub)
-                                    current_xhtml_string_var.set(current_xhtml)
-                                    current_line_string_var.set(line)
-                                    return
-                                elif re.search('"', line):
-                                    message_string_var.set('NG: "がHTMLエスケープされていません。')
-                                    current_epub_string_var.set(current_epub)
-                                    current_xhtml_string_var.set(current_xhtml)
-                                    current_line_string_var.set(line)
-                                    return
-                                elif re.search("<", line):
-                                    message_string_var.set("NG: <がHTMLエスケープされていません。")
-                                    current_epub_string_var.set(current_epub)
-                                    current_xhtml_string_var.set(current_xhtml)
-                                    current_line_string_var.set(line)
-                                    return
-                                elif re.search(">", line):
-                                    message_string_var.set("NG: >がHTMLエスケープされていません。")
-                                    current_epub_string_var.set(current_epub)
-                                    current_xhtml_string_var.set(current_xhtml)
-                                    current_line_string_var.set(line)
-                                    return
-                                elif re.search("&[^#aqgl]", line):
-                                    message_string_var.set("NG: &がHTMLエスケープされていません。")
-                                    current_epub_string_var.set(current_epub)
-                                    current_xhtml_string_var.set(current_xhtml)
-                                    current_line_string_var.set(line)
-                                    return
+                            if re.search("'", line):
+                                message_string_var.set("NG: 'がHTMLエスケープされていません。")
+                                current_epub_string_var.set(current_epub)
+                                current_xhtml_string_var.set(current_xhtml)
+                                current_line_string_var.set(line)
+                                return
+                            elif re.search('"', line):
+                                message_string_var.set('NG: "がHTMLエスケープされていません。')
+                                current_epub_string_var.set(current_epub)
+                                current_xhtml_string_var.set(current_xhtml)
+                                current_line_string_var.set(line)
+                                return
+                            elif re.search("<", line):
+                                message_string_var.set("NG: <がHTMLエスケープされていません。")
+                                current_epub_string_var.set(current_epub)
+                                current_xhtml_string_var.set(current_xhtml)
+                                current_line_string_var.set(line)
+                                return
+                            elif re.search(">", line):
+                                message_string_var.set("NG: >がHTMLエスケープされていません。")
+                                current_epub_string_var.set(current_epub)
+                                current_xhtml_string_var.set(current_xhtml)
+                                current_line_string_var.set(line)
+                                return
+                            elif re.search("&[^#aqgl]", line):
+                                message_string_var.set("NG: &がHTMLエスケープされていません。")
+                                current_epub_string_var.set(current_epub)
+                                current_xhtml_string_var.set(current_xhtml)
+                                current_line_string_var.set(line)
+                                return
 
         message_string_var.set("Maybe OK: 電子書籍(ePub)内のXHTMLにエラーは無いようです。")
         current_epub_string_var.set("")
