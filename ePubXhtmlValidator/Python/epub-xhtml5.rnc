@@ -500,7 +500,7 @@ Article = element article {
 
 Nav = element nav {
     GlobalAttributes,
-    attribute epub:type { "toc" }?,
+    attribute epub:type { text }?,
 
     (Flow | text)+
 }
