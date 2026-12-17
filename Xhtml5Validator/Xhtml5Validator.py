@@ -17,6 +17,10 @@ xhtml_string_var.set("")
 xhtml_label = tkinter.Label(root, textvariable=xhtml_string_var)
 xhtml_label.place(x=10, y=40)
 
+
+xhtml_file_paths = ()
+
+
 # XHTMLファイル選択ボタンが押された時の処理
 def select_epub():
     try:
