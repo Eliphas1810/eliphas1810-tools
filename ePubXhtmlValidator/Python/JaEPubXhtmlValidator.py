@@ -17,6 +17,10 @@ epub_string_var.set("")
 epub_label = tkinter.Label(root, textvariable=epub_string_var)
 epub_label.place(x=10, y=40)
 
+
+epubs = ()
+
+
 # 電子書籍(ePub)ファイル選択ボタンが押された時の処理
 def select_epub():
     try:
