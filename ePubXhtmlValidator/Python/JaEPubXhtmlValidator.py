@@ -96,7 +96,7 @@ def validate_epub_xhtml():
 
                 for file_name in zip_file.namelist():
 
-                    if re.match("^.+\\.[xX][hH][tT][mM][lL]$", file_name):
+                    if re.match("^.+\\.[xX][hH][tT]([mM][lL])?$|^.+\\.[hH][tT][mM][lL]?$", file_name):
                         current_xhtml = file_name
 
                         xhtml = ""
