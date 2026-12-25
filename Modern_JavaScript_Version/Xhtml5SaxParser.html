@@ -543,7 +543,8 @@ function XhtmlSaxParser() {
         }
 
         if (string.match(/^<\?xml [^\<\>]+\?\>/) == null) {
-            console.log("WARNING: ファイルの最初がXML宣言文ではありません。");
+            //「旧XHTML5」、「現Living StandardのXML Syntax」ではXML宣言文は任意です。
+            console.log("ファイルの最初がXML宣言文ではありません。");
         }
 
         const lineBreakIndexArray = [];
@@ -1219,6 +1220,7 @@ function XhtmlSaxParser() {
             //XML型宣言文
             } else if (substring.match(/^\<\![^\<\>\-\[][^\<\>]+\>$/) != null) {
 
+                //「旧XHTML5」、「現Living StandardのXML Syntax」ではXML型宣言文は任意です。
                 if (handler.xmlTypeDeclaration != undefined) {
                     handler.xmlTypeDeclaration(substring, getLineNumber(tagMatch.index));
                 }
