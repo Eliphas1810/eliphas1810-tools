@@ -139,14 +139,14 @@ def validate_xhtml():
                 "novalidate"
             ]
             for logic_attribute in logic_attributes:
-                xhtml = re.sub(" (" + logic_attribute + ")([ \\t\\r\\n>])", ' \\1="\\1"\\2', xhtml, flags=re.DOTALL)
+                xhtml = re.sub("([ \\t\\r\\n])(" + logic_attribute + ")([ \\t\\r\\n>])", '\\1\\2="\\2"\\3', xhtml, flags=re.DOTALL)
 
             dom = etree.fromstring(xhtml.encode("utf-8"), parser)
 
             # 論理属性のXML形式への置換による英文の英単語を誤置換を復元し直し
             #
             for logic_attribute in logic_attributes:
-                xhtml = re.sub(' (' + logic_attribute + ')="' + logic_attribute + '"([ \\t\\r\\n>])', ' \\1\\2', xhtml, flags=re.DOTALL)
+                xhtml = re.sub('([ \\t\\r\\n])(' + logic_attribute + ')="' + logic_attribute + '"([ \\t\\r\\n>])', '\\1\\2\\3', xhtml, flags=re.DOTALL)
 
             # text = "".join(dom.itertext()) # XMLアンエスケープした文字が返されてしまいます。
 
