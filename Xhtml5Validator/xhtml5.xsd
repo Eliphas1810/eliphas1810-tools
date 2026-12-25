@@ -397,8 +397,8 @@
       <xsd:element ref="canvas"/>
       <xsd:element ref="cite"/>
       <xsd:element ref="code"/>
-      <xsd:group ref="Data"/>
-      <xsd:group ref="Datalist"/>
+      <xsd:element ref="data"/>
+      <xsd:element ref="datalist"/>
       <xsd:element ref="del"/>
       <xsd:element ref="details"/>
       <xsd:element ref="dfn"/>
@@ -475,17 +475,29 @@
     区分
     
   -->
-  <xsd:element name="Sectioning" abstract="true">
-    <xsd:complexType mixed="true">
-      <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Flow"/>
-      <xsd:attributeGroup ref="GlobalAttributes"/>
-    </xsd:complexType>
-  </xsd:element>
+  <xsd:group name="Sectioning">
+    <xsd:choice>
+      <xsd:element ref="article"/>
+      <xsd:element ref="aside"/>
+      <xsd:element ref="nav"/>
+      <xsd:element ref="section"/>
+    </xsd:choice>
+  </xsd:group>
   <!--
     見出し
     
   -->
-  <xsd:element name="Heading" abstract="true"/>
+  <xsd:group name="Heading">
+    <xsd:choice>
+      <xsd:element ref="h1"/>
+      <xsd:element ref="h2"/>
+      <xsd:element ref="h3"/>
+      <xsd:element ref="h4"/>
+      <xsd:element ref="h5"/>
+      <xsd:element ref="h6"/>
+      <xsd:element ref="hgroup"/>
+    </xsd:choice>
+  </xsd:group>
   <!--
     記述
     
@@ -504,8 +516,8 @@
       <xsd:element ref="canvas"/>
       <xsd:element ref="cite"/>
       <xsd:element ref="code"/>
-      <xsd:group ref="Data"/>
-      <xsd:group ref="Datalist"/>
+      <xsd:element ref="data"/>
+      <xsd:element ref="datalist"/>
       <xsd:element ref="dfn"/>
       <xsd:element ref="em"/>
       <xsd:element ref="embed"/>
@@ -612,7 +624,7 @@
       <xsd:element ref="canvas"/>
       <xsd:element ref="cite"/>
       <xsd:element ref="code"/>
-      <xsd:group ref="Data"/>
+      <xsd:element ref="data"/>
       <xsd:element ref="del"/>
       <xsd:element ref="details"/>
       <xsd:element ref="dfn"/>
@@ -960,8 +972,8 @@
         <xsd:element ref="canvas"/>
         <xsd:element ref="cite"/>
         <xsd:element ref="code"/>
-        <xsd:group ref="Data"/>
-        <xsd:group ref="Datalist"/>
+        <xsd:element ref="data"/>
+        <xsd:element ref="datalist"/>
         <xsd:element ref="del"/>
         <xsd:element ref="details"/>
         <xsd:element ref="dfn"/>
@@ -1040,9 +1052,24 @@
       <xsd:attributeGroup ref="GlobalAttributes"/>
     </xsd:complexType>
   </xsd:element>
-  <xsd:element name="article" substitutionGroup="Sectioning"/>
-  <xsd:element name="nav" substitutionGroup="Sectioning"/>
-  <xsd:element name="aside" substitutionGroup="Sectioning"/>
+  <xsd:element name="article">
+    <xsd:complexType mixed="true">
+      <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Flow"/>
+      <xsd:attributeGroup ref="GlobalAttributes"/>
+    </xsd:complexType>
+  </xsd:element>
+  <xsd:element name="nav">
+    <xsd:complexType mixed="true">
+      <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Flow"/>
+      <xsd:attributeGroup ref="GlobalAttributes"/>
+    </xsd:complexType>
+  </xsd:element>
+  <xsd:element name="aside">
+    <xsd:complexType mixed="true">
+      <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Flow"/>
+      <xsd:attributeGroup ref="GlobalAttributes"/>
+    </xsd:complexType>
+  </xsd:element>
   <xsd:element name="footer">
     <xsd:complexType mixed="true">
       <xsd:choice minOccurs="0" maxOccurs="unbounded">
@@ -1061,8 +1088,8 @@
         <xsd:element ref="canvas"/>
         <xsd:element ref="cite"/>
         <xsd:element ref="code"/>
-        <xsd:group ref="Data"/>
-        <xsd:group ref="Datalist"/>
+        <xsd:element ref="data"/>
+        <xsd:element ref="datalist"/>
         <xsd:element ref="del"/>
         <xsd:element ref="details"/>
         <xsd:element ref="dfn"/>
@@ -1135,14 +1162,19 @@
       <xsd:attributeGroup ref="GlobalAttributes"/>
     </xsd:complexType>
   </xsd:element>
-  <xsd:element name="section" substitutionGroup="Sectioning"/>
+  <xsd:element name="section">
+    <xsd:complexType mixed="true">
+      <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Flow"/>
+      <xsd:attributeGroup ref="GlobalAttributes"/>
+    </xsd:complexType>
+  </xsd:element>
   <xsd:element name="p">
     <xsd:complexType mixed="true">
       <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Phrasing"/>
       <xsd:attributeGroup ref="GlobalAttributes"/>
     </xsd:complexType>
   </xsd:element>
-  <xsd:element name="h1" substitutionGroup="Heading">
+  <xsd:element name="h1">
     <xsd:complexType mixed="true">
       <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Phrasing"/>
       <xsd:attributeGroup ref="GlobalAttributes"/>
@@ -1172,7 +1204,7 @@
       </xsd:attribute>
     </xsd:complexType>
   </xsd:element>
-  <xsd:element name="h2" substitutionGroup="Heading">
+  <xsd:element name="h2">
     <xsd:complexType mixed="true">
       <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Phrasing"/>
       <xsd:attributeGroup ref="GlobalAttributes"/>
@@ -1202,7 +1234,7 @@
       </xsd:attribute>
     </xsd:complexType>
   </xsd:element>
-  <xsd:element name="h3" substitutionGroup="Heading">
+  <xsd:element name="h3">
     <xsd:complexType mixed="true">
       <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Phrasing"/>
       <xsd:attributeGroup ref="GlobalAttributes"/>
@@ -1232,7 +1264,7 @@
       </xsd:attribute>
     </xsd:complexType>
   </xsd:element>
-  <xsd:element name="h4" substitutionGroup="Heading">
+  <xsd:element name="h4">
     <xsd:complexType mixed="true">
       <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Phrasing"/>
       <xsd:attributeGroup ref="GlobalAttributes"/>
@@ -1262,7 +1294,7 @@
       </xsd:attribute>
     </xsd:complexType>
   </xsd:element>
-  <xsd:element name="h5" substitutionGroup="Heading">
+  <xsd:element name="h5">
     <xsd:complexType mixed="true">
       <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Phrasing"/>
       <xsd:attributeGroup ref="GlobalAttributes"/>
@@ -1292,7 +1324,7 @@
       </xsd:attribute>
     </xsd:complexType>
   </xsd:element>
-  <xsd:element name="h6" substitutionGroup="Heading">
+  <xsd:element name="h6">
     <xsd:complexType mixed="true">
       <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Phrasing"/>
       <xsd:attributeGroup ref="GlobalAttributes"/>
@@ -1437,8 +1469,8 @@
         <xsd:element ref="canvas"/>
         <xsd:element ref="cite"/>
         <xsd:element ref="code"/>
-        <xsd:group ref="Data"/>
-        <xsd:group ref="Datalist"/>
+        <xsd:element ref="data"/>
+        <xsd:element ref="datalist"/>
         <xsd:element ref="del"/>
         <xsd:element ref="details"/>
         <xsd:element ref="dfn"/>
@@ -1523,8 +1555,8 @@
         <xsd:element ref="canvas"/>
         <xsd:element ref="cite"/>
         <xsd:element ref="code"/>
-        <xsd:group ref="Data"/>
-        <xsd:group ref="Datalist"/>
+        <xsd:element ref="data"/>
+        <xsd:element ref="datalist"/>
         <xsd:element ref="del"/>
         <xsd:element ref="details"/>
         <xsd:element ref="dfn"/>
@@ -1690,8 +1722,8 @@
           <xsd:element ref="canvas"/>
           <xsd:element ref="cite"/>
           <xsd:element ref="code"/>
-          <xsd:group ref="Data"/>
-          <xsd:group ref="Datalist"/>
+          <xsd:element ref="data"/>
+          <xsd:element ref="datalist"/>
           <xsd:element ref="dfn"/>
           <xsd:element ref="em"/>
           <xsd:element ref="embed"/>
@@ -1797,8 +1829,8 @@
         <xsd:element ref="canvas"/>
         <xsd:element ref="cite"/>
         <xsd:element ref="code"/>
-        <xsd:group ref="Data"/>
-        <xsd:group ref="Datalist"/>
+        <xsd:element ref="data"/>
+        <xsd:element ref="datalist"/>
         <xsd:element ref="em"/>
         <xsd:element ref="embed"/>
         <xsd:element ref="i"/>
@@ -1965,8 +1997,8 @@
           <xsd:element ref="canvas"/>
           <xsd:element ref="cite"/>
           <xsd:element ref="code"/>
-          <xsd:group ref="Data"/>
-          <xsd:group ref="Datalist"/>
+          <xsd:element ref="data"/>
+          <xsd:element ref="datalist"/>
           <xsd:element ref="del"/>
           <xsd:element ref="details"/>
           <xsd:element ref="dfn"/>
@@ -2198,8 +2230,8 @@
           <xsd:element ref="canvas"/>
           <xsd:element ref="cite"/>
           <xsd:element ref="code"/>
-          <xsd:group ref="Data"/>
-          <xsd:group ref="Datalist"/>
+          <xsd:element ref="data"/>
+          <xsd:element ref="datalist"/>
           <xsd:element ref="del"/>
           <xsd:element ref="details"/>
           <xsd:element ref="dfn"/>
@@ -2453,8 +2485,8 @@
         <xsd:element ref="canvas"/>
         <xsd:element ref="cite"/>
         <xsd:element ref="code"/>
-        <xsd:group ref="Data"/>
-        <xsd:group ref="Datalist"/>
+        <xsd:element ref="data"/>
+        <xsd:element ref="datalist"/>
         <xsd:element ref="del"/>
         <xsd:element ref="details"/>
         <xsd:element ref="dfn"/>
@@ -2612,8 +2644,8 @@
         <xsd:element ref="canvas"/>
         <xsd:element ref="cite"/>
         <xsd:element ref="code"/>
-        <xsd:group ref="Data"/>
-        <xsd:group ref="Datalist"/>
+        <xsd:element ref="data"/>
+        <xsd:element ref="datalist"/>
         <xsd:element ref="del"/>
         <xsd:element ref="details"/>
         <xsd:element ref="dfn"/>
@@ -2735,8 +2767,8 @@
         <xsd:element ref="canvas"/>
         <xsd:element ref="cite"/>
         <xsd:element ref="code"/>
-        <xsd:group ref="Data"/>
-        <xsd:group ref="Datalist"/>
+        <xsd:element ref="data"/>
+        <xsd:element ref="datalist"/>
         <xsd:element ref="del"/>
         <xsd:element ref="details"/>
         <xsd:element ref="dfn"/>
@@ -3154,8 +3186,8 @@
         <xsd:element ref="canvas"/>
         <xsd:element ref="cite"/>
         <xsd:element ref="code"/>
-        <xsd:group ref="Data"/>
-        <xsd:group ref="Datalist"/>
+        <xsd:element ref="data"/>
+        <xsd:element ref="datalist"/>
         <xsd:element ref="dfn"/>
         <xsd:element ref="em"/>
         <xsd:element ref="i"/>
@@ -3344,8 +3376,8 @@
         <xsd:element ref="canvas"/>
         <xsd:element ref="cite"/>
         <xsd:element ref="code"/>
-        <xsd:group ref="Data"/>
-        <xsd:group ref="Datalist"/>
+        <xsd:element ref="data"/>
+        <xsd:element ref="datalist"/>
         <xsd:element ref="del"/>
         <xsd:element ref="details"/>
         <xsd:element ref="dfn"/>
@@ -3462,30 +3494,22 @@
       <xsd:attributeGroup ref="GlobalAttributes"/>
     </xsd:complexType>
   </xsd:element>
-  <xsd:group name="Data">
-    <xsd:sequence>
-      <xsd:element name="data">
-        <xsd:complexType mixed="true">
-          <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Phrasing"/>
-          <xsd:attributeGroup ref="GlobalAttributes"/>
-          <xsd:attribute name="value"/>
-        </xsd:complexType>
-      </xsd:element>
-    </xsd:sequence>
-  </xsd:group>
-  <xsd:group name="Datalist">
-    <xsd:sequence>
-      <xsd:element name="data">
-        <xsd:complexType mixed="true">
-          <xsd:choice>
-            <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Phrasing"/>
-            <xsd:element minOccurs="0" maxOccurs="unbounded" ref="option"/>
-          </xsd:choice>
-          <xsd:attributeGroup ref="GlobalAttributes"/>
-        </xsd:complexType>
-      </xsd:element>
-    </xsd:sequence>
-  </xsd:group>
+  <xsd:element name="data">
+    <xsd:complexType mixed="true">
+      <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Phrasing"/>
+      <xsd:attributeGroup ref="GlobalAttributes"/>
+      <xsd:attribute name="value"/>
+    </xsd:complexType>
+  </xsd:element>
+  <xsd:element name="datalist">
+    <xsd:complexType mixed="true">
+      <xsd:choice>
+        <xsd:group minOccurs="0" maxOccurs="unbounded" ref="Phrasing"/>
+        <xsd:element minOccurs="0" maxOccurs="unbounded" ref="option"/>
+      </xsd:choice>
+      <xsd:attributeGroup ref="GlobalAttributes"/>
+    </xsd:complexType>
+  </xsd:element>
   <xsd:element name="details">
     <xsd:complexType mixed="true">
       <xsd:sequence>
@@ -3507,7 +3531,7 @@
     <xsd:complexType mixed="true">
       <xsd:choice minOccurs="0" maxOccurs="unbounded">
         <xsd:group ref="Phrasing"/>
-        <xsd:element ref="Heading"/>
+        <xsd:group ref="Heading"/>
       </xsd:choice>
       <xsd:attributeGroup ref="GlobalAttributes"/>
     </xsd:complexType>
@@ -3577,7 +3601,7 @@
       <xsd:attributeGroup ref="GlobalAttributes"/>
     </xsd:complexType>
   </xsd:element>
-  <xsd:element name="hgroup" substitutionGroup="Heading">
+  <xsd:element name="hgroup">
     <xsd:complexType>
       <xsd:sequence>
         <xsd:element minOccurs="0" maxOccurs="unbounded" ref="p"/>
@@ -3646,8 +3670,8 @@
         <xsd:element ref="canvas"/>
         <xsd:element ref="cite"/>
         <xsd:element ref="code"/>
-        <xsd:group ref="Data"/>
-        <xsd:group ref="Datalist"/>
+        <xsd:element ref="data"/>
+        <xsd:element ref="datalist"/>
         <xsd:element ref="dfn"/>
         <xsd:element ref="em"/>
         <xsd:element ref="embed"/>
