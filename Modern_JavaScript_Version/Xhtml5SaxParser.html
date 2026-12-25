@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="ja">
+    <head>
+        <meta charset="UTF-8" />
+        <title>「旧XHTML5」、「現HTML Living StandardのXML Syntax」のSAX解析</title>
+
+        <!-- This application is under the "Public Domain". -->
+
+    </head>
+    <body>
+        <div>
+            XHTMLファイルを選択　<input type="file" id="file" multiple />
+        </div>
+        <br />
+        <div>
+            <button type="button" id="parse">XHTMLファイルを解析</button>
+        </div>
+        <p id="message"></p>
+
+
+        <script>
+
+
+const $ = (id) => {
+    return document.getElementById(id);
+};
+
+
+
+
+//In HTML escape, 'must be converted to &#39; .
+const escapeHtml = (string) => {
+    return string
+        .replaceAll(/&/g, "&amp;")
+        .replaceAll(/"/g, "&quot;")
+        .replaceAll(/'/g, "&#39;")
+        .replaceAll(/</g, "&lt;")
+        .replaceAll(/>/g, "&gt;")
+    ;
+};
+
+
+
+
+function XhtmlSaxParser() {
+
+    this.handler = {
+
+        "startDocument": function () {
+            console.log("startDocument");
+        }
+        ,
+        "startRootTag": function (tagName, attributeMap, lineNumber, tagNamespace, namespaceMap) {
+            let elementNamespace = tagNamespace;
+            if (elementNamespace == "") {
+                elementNamespace = "無し";
+            }
+            console.log(lineNumber + "行目: ルート開始タグ: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + elementNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+        }
+        ,
+        "startTag": function (tagName, attributeMap, lineNumber, tagNamespace, namespaceMap) {
+            let elementNamespace = tagNamespace;
+            if (elementNamespace == "") {
+                elementNamespace = "無し";
+            }
+            console.log(lineNumber + "行目: 開始タグ: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + elementNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+        }
+        ,
+        "startEndTag": function (tagName, attributeMap, lineNumber, tagNamespace, namespaceMap) {
+            let elementNamespace = tagNamespace;
+            if (elementNamespace == "") {
+                elementNamespace = "無し";
+            }
+            console.log(lineNumber + "行目: 開始終了タグ: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + elementNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+        }
+        ,
+        "endTag": function (tagName, lineNumber, tagNamespace, namespaceMap) {
+            let elementNamespace = tagNamespace;
+            if (elementNamespace == "") {
+                elementNamespace = "無し";
+            }
+            console.log(lineNumber + "行目: 終了タグ: " + tagName + ": 終了タグの名前空間: " + elementNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+        }
+        ,
+        "xmlDeclaration": function (attributeMap, lineNumber) {
+            console.log(lineNumber + "行目: XML宣言文: " + JSON.stringify(Object.fromEntries(attributeMap)));
+        }
+        ,
+        "xmlTypeDeclaration": function (xmlTypeDeclaration, lineNumber) {
+            console.log(lineNumber + "行目: XML型宣言文: " + xmlTypeDeclaration);
+        }
+        ,
+        "comment": function (comment, lineNumber) {
+            console.log(lineNumber + "行目: コメント: " + comment);
+        }
+        ,
+        "cdataSection": function (lastStartTagName, cdataSection, lineNumber, tagNamespace, namespaceMap) {
+            let elementNamespace = tagNamespace;
+            if (elementNamespace == "") {
+                elementNamespace = "無し";
+            }
+            console.log(lineNumber + "行目: CDATAセクション: →" + cdataSection + "←: 直前の開始タグ名: " + lastStartTagName + ": 直前の開始タグの名前空間: " + elementNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+        }
+        ,
+        "rawText": function (lastStartTagName, rawText, startLineNumber, endLineNumber, tagNamespace, namespaceMap) {
+            let elementNamespace = tagNamespace;
+            if (elementNamespace == "") {
+                elementNamespace = "無し";
+            }
+            console.log(startLineNumber + "行目から" + endLineNumber + "行目までの間: 生のテキスト データ: →" + rawText.replaceAll(/\t/g, "\\t").replaceAll(/\r/g, "\\r").replaceAll(/\n/g, "\\n") + "←: 直前の開始タグ名: " + lastStartTagName + ": 直前の開始タグの名前空間: " + elementNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+        }
+        ,
+        "text": function (lastStartTagName, text, startLineNumber, endLineNumber, tagNamespace, namespaceMap) {
+            let elementNamespace = tagNamespace;
+            if (elementNamespace == "") {
+                elementNamespace = "無し";
+            }
+            console.log(startLineNumber + "行目から" + endLineNumber + "行目までの間: テキスト データ: " + text + ": 直前の開始タグ名: " + lastStartTagName + ": 直前の開始タグの名前空間: " + elementNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+        }
+        ,
+        "endDocument": function () {
+            console.log("endDocument");
+        }
+    };
+
+    this.setHandler = function (handler) {
+        this.handler = handler;
+    };
+
+    this.parse = function (text) {
+
+        let string = text;
+
+
+        //JavaScriptコードを削除
+        //CSSコードを削除
+        //SVGを削除
+        //MathMLを削除
+        //
+        const deleteContentTagNameArray = [
+            "script",
+            "style",
+            "svg",
+            "math"
+        ];
+        for (deleteContentTagName of deleteContentTagNameArray) {
+            string = string.replaceAll(new RegExp("(<" + deleteContentTagName + "[^>]*>).+(</" + deleteContentTagName + ">)", "gs"), "$1$2");
+        }
+
+
+        const postHandler = this.handler;
+
+        const startTagNameStack = [];
+
+        const handler = {
+
+            "startDocument": function () {
+                if (postHandler.startDocument != undefined) {
+                    postHandler.startDocument();
+                }
+            }
+            ,
+            "startEndRootTag": function (tagName, attributeMap, lineNumber, tagNamespace, namespaceMap) {
+                throw new Error("ルート要素タグは空要素タグではないhtmlです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": ルート開始終了タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+            }
+            ,
+            "startRootTag": function (tagName, attributeMap, lineNumber, tagNamespace, namespaceMap) {
+
+                if (tagName.includes(":")) {
+                    throw new Error("ルート要素タグは名前空間の接頭辞が無いhtmlが推奨です。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": ルート開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                }
+                if (tagName != "html") {
+                    throw new Error("ルート要素タグがhtmlではないです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": ルート開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                }
+
+                startTagNameStack.push(tagName);
+
+                if (postHandler.startRootTag != undefined) {
+                    postHandler.startRootTag(tagName, attributeMap, lineNumber, tagNamespace, namespaceMap);
+                }
+            }
+            ,
+            "startTag": function (tagName, attributeMap, lineNumber, tagNamespace, namespaceMap) {
+
+                const parentTagName = startTagNameStack.pop();
+                startTagNameStack.push(parentTagName);
+
+
+                if (parentTagName.match(/^html$/) != null) {
+                    //head + body
+                    if (tagName.match(/^head$|^body$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはheadかbodyだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^head$/) != null) {
+                    //メタデータ系 + title
+                    if (tagName.match(/^base$|^link$|^meta$|^noscript$|^script$|^style$|^template$|^title$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはメタデータ系かtitleだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                //親要素タグが、内容がテキストだけの要素タグの場合
+                if (parentTagName.match(/^title$|^style$|^script$|^rp$|^option$|^textarea$|^math$/) != null) {
+                    throw new Error(parentTagName + "の内容はテキストだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                }
+
+
+                //親要素タグが空要素タグの場合
+                if (parentTagName.match(/^base$|^meta$|^link$|^hr$|^br$|^source$|^img$|^area$|^input$|^col$|^embed$|^track$|^wbr$|^iframe$/) != null) {
+                    throw new Error(parentTagName + "は空要素タグです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                }
+
+
+                if (parentTagName.match(/^noscript$/) != null) {
+                    //フロー系 + style
+                    if (tagName.match(/^a$|^abbr$|^address$|^article$|^aside$|^audio$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^footer$|^form$|^h1$|^h2$|^h3$|^h4$|^h5$|^h6$|^header$|^hgroup$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^label$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^nav$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^section$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^video$|^wbr$|^area$|^link$|^meta$|^sytle$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはフロー系かstyleだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^body$|^div$|^main$|^article$|^nav$|^aside$|^section$|^li$|^dd$|^blockquote$|^ins$|^del$|^a$|^object$|^map$|^caption$|^td$|^dialog$|^figcaption$|^search$|^slot$/) != null) {
+                    //フロー系
+                    if (tagName.match(/^a$|^abbr$|^address$|^article$|^aside$|^audio$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^footer$|^form$|^h1$|^h2$|^h3$|^h4$|^h5$|^h6$|^header$|^hgroup$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^label$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^nav$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^section$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^video$|^wbr$|^area$|^link$|^meta$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはフロー系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^header$|^footer$/) != null) {
+                    //フロー系 - header - footer
+                    if (tagName.match(/^a$|^abbr$|^address$|^article$|^aside$|^audio$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^form$|^h1$|^h2$|^h3$|^h4$|^h5$|^h6$|^hgroup$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^label$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^nav$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^section$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^video$|^wbr$|^area$|^link$|^meta$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは、headerとfooterを除く、フロー系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^dt$|^address$|^th$/) != null) {
+                    //フロー系 - ヘディング系 - セクション系 - header - footer
+                    if (tagName.match(/^a$|^abbr$|^address$|^audio$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^form$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^label$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^video$|^wbr$|^area$|^link$|^meta/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは、ヘディング系とセクション系とheaderとfooterを除く、フロー系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^video$|^audio$/) != null) {
+                    //source + track + (フロー系 - video - audio)
+                    if (tagName.match(/^source$|^track$|^a$|^abbr$|^address$|^article$|^aside$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^footer$|^form$|^h1$|^h2$|^h3$|^h4$|^h5$|^h6$|^header$|^hgroup$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^label$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^nav$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^section$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^wbr$|^area$|^link$|^meta$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはsourceかtrackか、videoとaudioを除くフロー系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^canvas$/) != null) {
+                    //フロー系 - a - button
+                    if (tagName.match(/^abbr$|^address$|^article$|^aside$|^audio$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^footer$|^form$|^h1$|^h2$|^h3$|^h4$|^h5$|^h6$|^header$|^hgroup$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^label$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^nav$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^section$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^video$|^wbr$|^area$|^link$|^meta$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは、aとbuttonを除く、フロー系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^form$/) != null) {
+                    //フロー系 - form
+                    if (tagName.match(/^a$|^abbr$|^address$|^article$|^aside$|^audio$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^footer$|^h1$|^h2$|^h3$|^h4$|^h5$|^h6$|^header$|^hgroup$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^label$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^nav$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^section$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^video$|^wbr$|^area$|^link$|^meta$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは、formを除く、フロー系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^label$/) != null) {
+                    //フロー系 - label
+                    if (tagName.match(/^a$|^abbr$|^address$|^article$|^aside$|^audio$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^footer$|^form$|^h1$|^h2$|^h3$|^h4$|^h5$|^h6$|^header$|^hgroup$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^nav$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^section$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^video$|^wbr$|^area$|^link$|^meta$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは、labelを除く、フロー系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^fieldset$/) != null) {
+                    //フロー系 + legend
+                    if (tagName.match(/^a$|^abbr$|^address$|^article$|^aside$|^audio$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^footer$|^form$|^h1$|^h2$|^h3$|^h4$|^h5$|^h6$|^header$|^hgroup$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^label$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^nav$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^section$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^video$|^wbr$|^area$|^link$|^meta$|^legend$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはフロー系かlegendだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^details$/) != null) {
+                    //フロー系 + summary
+                    if (tagName.match(/^a$|^abbr$|^address$|^article$|^aside$|^audio$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^footer$|^form$|^h1$|^h2$|^h3$|^h4$|^h5$|^h6$|^header$|^hgroup$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^label$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^nav$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^section$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^video$|^wbr$|^area$|^link$|^meta$|^summary$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはフロー系かsummaryだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^figure$/) != null) {
+                    //フロー系 + figcaption
+                    if (tagName.match(/^a$|^abbr$|^address$|^article$|^aside$|^audio$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^footer$|^form$|^h1$|^h2$|^h3$|^h4$|^h5$|^h6$|^header$|^hgroup$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^label$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^nav$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^section$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^video$|^wbr$|^area$|^link$|^meta$|^figcaption$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはfigcaptionかフロー系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^template$/) != null) {
+                    //フロー系 + メタデータ系 + html + head + body
+                    if (tagName.match(/^a$|^abbr$|^address$|^article$|^aside$|^audio$|^b$|^bdi$|^bdo$|^blockquote$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^del$|^details$|^dfn$|^dialog$|^div$|^dl$|^em$|^embed$|^fieldset$|^figure$|^footer$|^form$|^h1$|^h2$|^h3$|^h4$|^h5$|^h6$|^header$|^hgroup$|^hr$|^i$|^iframe$|^img$|^input$|^ins$|^kbd$|^label$|^main$|^map$|^mark$|^math$|^menu$|^meter$|^nav$|^noscript$|^object$|^ol$|^output$|^p$|^picture$|^pre$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^search$|^section$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^table$|^template$|^textarea$|^time$|^u$|^ul$|^var$|^video$|^wbr$|^area$|^link$|^meta$|^figcaption$|^base$|^link$|^meta$|^style$|^title$|^html$|^head$|^body$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはフロー系かメタデータ系かhtmlかheadかbodyだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^p$|^h[1-6]$|^pre$|^span$|^rt$|^bdo$|^em$|^strong$|^code$|^samp$|^kbd$|^var$|^cite$|^abbr$|^q$|^sub$|^sup$|^i$|^b$|^small$|^bdi$|^data$|^mark$|^meter$|^output$|^time$|^s$|^u$/) != null) {
+                    //記述系
+                    if (tagName.match(/^abbr$|^audio$|^b$|^bdi$|^bdo$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^dfn$|^em$|^embed$|^i$|^iframe$|^img$|^input$|^kbd$|^label$|^mark$|^math$|^meter$|^noscript$|^object$|^output$|^picture$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^template$|^textarea$|^time$|^u$|^var$|^video$|^wbr$|^a$|^area$|^del$|^ins$|^link$|^map$|^meta$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは記述系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^ruby$/) != null) {
+                    //rp + rt + (記述系 - ruby)
+                    if (tagName.match(/^rp$|^rt$|^abbr$|^audio$|^b$|^bdi$|^bdo$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^dfn$|^em$|^embed$|^i$|^iframe$|^img$|^input$|^kbd$|^label$|^mark$|^math$|^meter$|^noscript$|^object$|^output$|^picture$|^progress$|^q$|^s$|^samp$|^script$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^template$|^textarea$|^time$|^u$|^var$|^video$|^wbr$|^a$|^area$|^del$|^ins$|^link$|^map$|^meta$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはrpかrtか、rubyを除く記述系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^dfn$/) != null) {
+                    //記述系 - dfn
+                    if (tagName.match(/^abbr$|^audio$|^b$|^bdi$|^bdo$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^em$|^embed$|^i$|^iframe$|^img$|^input$|^kbd$|^label$|^mark$|^math$|^meter$|^noscript$|^object$|^output$|^picture$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^template$|^textarea$|^time$|^u$|^var$|^video$|^wbr$|^a$|^area$|^del$|^ins$|^link$|^map$|^meta$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは、dfnを除く、記述系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^summary$/) != null) {
+                    //記述系 + ヘディング系
+                    if (tagName.match(/^abbr$|^audio$|^b$|^bdi$|^bdo$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^dfn$|^em$|^embed$|^i$|^iframe$|^img$|^input$|^kbd$|^label$|^mark$|^math$|^meter$|^noscript$|^object$|^output$|^picture$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^template$|^textarea$|^time$|^u$|^var$|^video$|^wbr$|^a$|^area$|^del$|^ins$|^link$|^map$|^meta$|^h[1-6]$|^hgroup$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは記述系かヘディング系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^legend$/) != null) {
+                    //記述系 + h1 + h2 + h3 + h4 + h5 + h6
+                    if (tagName.match(/^abbr$|^audio$|^b$|^bdi$|^bdo$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^dfn$|^em$|^embed$|^i$|^iframe$|^img$|^input$|^kbd$|^label$|^mark$|^math$|^meter$|^noscript$|^object$|^output$|^picture$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^template$|^textarea$|^time$|^u$|^var$|^video$|^wbr$|^a$|^area$|^del$|^ins$|^link$|^map$|^meta$|^h[1-6]$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは記述系かh1かh2かh3かh4かh5かh6だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^button$/) != null) {
+                    //記述系 - 対話系
+                    if (tagName.match(/^abbr$|^b$|^bdi$|^bdo$|^br$|^canvas$|^cite$|^code$|^data$|^datalist$|^dfn$|^em$|^i$|^kbd$|^mark$|^math$|^meter$|^noscript$|^output$|^picture$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^template$|^time$|^u$|^var$|^wbr$|^area$|^del$|^ins$|^link$|^map$|^meta$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは、対話系を除く、記述系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^datalist$/) != null) {
+                    //記述系 + option
+                    if (tagName.match(/^abbr$|^audio$|^b$|^bdi$|^bdo$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^dfn$|^em$|^embed$|^i$|^iframe$|^img$|^input$|^kbd$|^label$|^mark$|^math$|^meter$|^noscript$|^object$|^output$|^picture$|^progress$|^q$|^ruby$|^s$|^samp$|^script$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^template$|^textarea$|^time$|^u$|^var$|^video$|^wbr$|^a$|^area$|^del$|^ins$|^link$|^map$|^meta$|^option$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは記述系かoptionだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^progress$/) != null) {
+                    //記述系 - progress
+                    if (tagName.match(/^abbr$|^audio$|^b$|^bdi$|^bdo$|^br$|^button$|^canvas$|^cite$|^code$|^data$|^datalist$|^dfn$|^em$|^embed$|^i$|^iframe$|^img$|^input$|^kbd$|^label$|^mark$|^math$|^meter$|^noscript$|^object$|^output$|^picture$|^q$|^ruby$|^s$|^samp$|^script$|^select$|^slot$|^small$|^span$|^strong$|^sub$|^sup$|^svg$|^template$|^textarea$|^time$|^u$|^var$|^video$|^wbr$|^a$|^area$|^del$|^ins$|^link$|^map$|^meta$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグは、progressを除く、記述系だけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^ul$|^ol$|^menu$/) != null) {
+                    //li + script + template
+                    if (tagName.match(/^li$|^script$|^template$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはliかscriptかtemplateだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^dl$/) != null) {
+                    //dt + dd + script + template
+                    if (tagName.match(/^dt$|^dd$|^script$|^template$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはdtかddかscriptかtemplateだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^select$/) != null) {
+                    //optionかoptgroupかhrかdivかscriptかtemplateかnoscript
+                    if (tagName.match(/^option$|^optgroup$|^hr$|^div$|^script$|^template$|^noscript$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはoptionかoptgroupかhrかdivかscriptかtemplateかnoscriptだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^optgroup$/) != null) {
+                    //option + legend
+                    if (tagName.match(/^option$|^legend$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはoptionかlegendだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^table$/) != null) {
+                    //caption + colgroup + thead + tbody + tr + tfoot
+                    if (tagName.match(/^caption$|^colgroup$|^thead$|^tbody$|^tr$|^tfoot$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはcaptionかcolgroupかtheadかtbodyかtrかtfootだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^thead$|^tfoot$|^tbody$/) != null) {
+                    //tr
+                    if (tagName.match(/^tr$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはtrだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^colgroup$/) != null) {
+                    //col
+                    if (tagName.match(/^col$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはcolだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^tr$/) != null) {
+                    //th + td + script + template
+                    if (tagName.match(/^th$|^td$|^script$|^template$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはthかtdかscriptかtemplateだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^hgroup$/) != null) {
+                    //h1かh2かh3かh4かh5かh6かp
+                    if (tagName.match(/^h[1-6]$|^p$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはh1かh2かh3かh4かh5かh6かpだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^picture$/) != null) {
+                    //source + img + スクリプト対応系(scriptとtemplate)
+                    if (tagName.match(/^source$|^img$|^script$|^template$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはsourceかimgかscriptかtemplateだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                if (parentTagName.match(/^svg$/) != null) {
+                    //svg
+                    if (tagName.match(/^svg$/) == null) {
+                        throw new Error(parentTagName + "の子要素タグはsvgだけです。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                    }
+                }
+
+
+                startTagNameStack.push(tagName);
+
+                if (postHandler.startTag != undefined) {
+                    postHandler.startTag(tagName, attributeMap, lineNumber, tagNamespace, namespaceMap);
+                }
+            }
+            ,
+            "startEndTag": function (tagName, attributeMap, lineNumber, tagNamespace, namespaceMap) {
+
+                //空要素タグ以外の場合
+                if (tagName.match(/^base$|^meta$|^link$|^hr$|^br$|^source$|^img$|^area$|^input$|^col$|^embed$|^track$|^wbr$|^iframe$/) == null) {
+                    throw new Error(tagName + "は空要素タグではないので、「旧HTML5」、「現Living StandardのHTML Syntax」では、開始終了タグにはできません。: " + lineNumber + "行目: " + tagName + ": 属性名と属性値のマップ: " + JSON.stringify(Object.fromEntries(attributeMap)) + ": 開始終了タグの名前空間: " + tagNamespace + ": 名前空間の接頭辞とURIのマップ: " + JSON.stringify(Object.fromEntries(namespaceMap)));
+                }
+
+                if (postHandler.startEndTag != undefined) {
+                    postHandler.startEndTag(tagName, attributeMap, lineNumber, tagNamespace, namespaceMap);
+                }
+            }
+            ,
+            "endTag": function (tagName, lineNumber, tagNamespace, namespaceMap) {
+
+                startTagNameStack.pop();
+
+                if (postHandler.endTag != undefined) {
+                    postHandler.endTag(tagName, lineNumber, tagNamespace, namespaceMap);
+                }
+            }
+            ,
+            "xmlDeclaration": function (attributeMap, lineNumber) {
+                if (postHandler.xmlDeclaration != undefined) {
+                    postHandler.xmlDeclaration(attributeMap, lineNumber);
+                }
+            }
+            ,
+            "xmlTypeDeclaration": function (xmlTypeDeclaration, lineNumber) {
+                if (postHandler.xmlTypeDeclaration != undefined) {
+                    postHandler.xmlTypeDeclaration(xmlTypeDeclaration, lineNumber);
+                }
+            }
+            ,
+            "comment": function (comment, lineNumber) {
+                if (postHandler.comment != undefined) {
+                    postHandler.comment(comment, lineNumber);
+                }
+            }
+            ,
+            "cdataSection": function (lastStartTagName, cdataSection, lineNumber, tagNamespace, namespaceMap) {
+                if (postHandler.cdataSection != undefined) {
+                    postHandler.cdataSection(lastStartTagName, cdataSection, lineNumber, tagNamespace, namespaceMap);
+                }
+            }
+            ,
+            "rawText": function (lastStartTagName, rawText, startLineNumber, endLineNumber, tagNamespace, namespaceMap) {
+
+                if (startTagNameStack.includes("pre")) {
+
+                    if (postHandler.rawText != undefined) {
+                        postHandler.rawText(lastStartTagName, rawText, startLineNumber, endLineNumber, tagNamespace, namespaceMap);
+                    }
+
+                } else if (rawText.match(/[^ \t\r\n]/) != null) {
+
+                    if (postHandler.text != undefined) {
+                        postHandler.text(lastStartTagName, rawText.replaceAll(/^[ \t\r\n]+|[ \t\r\n]+$/g, ""), startLineNumber, endLineNumber, tagNamespace, namespaceMap);
+                    }
+                }
+            }
+            ,
+            "endDocument": function () {
+                if (postHandler.endDocument != undefined) {
+                    postHandler.endDocument();
+                }
+            }
+        };
+
+
+        if (handler.startDocument != undefined) {
+            handler.startDocument();
+        }
+
+        if (string.match(/^<\?xml [^\<\>]+\?\>/) == null) {
+            console.log("WARNING: ファイルの最初がXML宣言文ではありません。");
+        }
+
+        const lineBreakIndexArray = [];
+        const lineBreakMatches = string.matchAll(/\r\n?|\n/g);
+        for (const lineBreakMatch of lineBreakMatches) {
+            lineBreakIndexArray.push(lineBreakMatch.index);
+        }
+
+        const getLineNumber = function (index) {
+            for (let i = 0; i < lineBreakIndexArray.length; i++) {
+                if (index < lineBreakIndexArray[i]) {
+                    return (i + 1);
+                }
+            }
+            return (lineBreakIndexArray.length + 1);
+        };
+
+        const tagMatches = string.matchAll(/\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]?[^\<\>]*[^\<\>\/]\>|\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*\>|\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t][^\<\>]*\/\>|\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t]+\/\>|\<\/[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*\>|\<\?xml [^\<\>]+\?\>|\<\![^\<\>\-C][^\<\>]+\>|\<!\-\-.*\-\-\>|\<\!\[CDATA\[.*\]\]\>/gi);
+
+        const namespaceMapStack = [];
+        const tagNamespaceStack = [];
+        const tagNameStack = [];
+        let lastTagMatchIndex = -1;
+        let lastTagMatchSize = -1;
+        let rootTagName = null;
+        for (const tagMatch of tagMatches) {
+            const substring = tagMatch[0];
+
+            //生のテキスト データ
+            if (0 <= lastTagMatchIndex && 0 <= lastTagMatchSize) {
+
+                const rawText = string.substring(lastTagMatchIndex + lastTagMatchSize, tagMatch.index);
+
+                if (rawText != "") {
+
+                    if (rawText.match(/\<\/?[一-鿋々ぁ-ゖァ-ヺー]/) != null) {
+                        throw new Error("漢字、ひらがな、カタカナの要素タグ名には非対応です。: " + getLineNumber(lastTagMatchIndex + lastTagMatchSize) + "行目から" + getLineNumber(tagMatch.index) + "行目までの間: " + rawText);
+                    }
+
+                    if (rawText.match(/"/) != null) {
+                        throw new Error('"がXMLエスケープされていません。: ' + getLineNumber(lastTagMatchIndex + lastTagMatchSize) + "行目から" + getLineNumber(tagMatch.index) + "行目までの間: " + rawText);
+                    }
+                    if (rawText.match(/'/) != null) {
+                        throw new Error("'がXMLエスケープされていません。: " + getLineNumber(lastTagMatchIndex + lastTagMatchSize) + "行目から" + getLineNumber(tagMatch.index) + "行目までの間: " + rawText);
+                    }
+                    if (rawText.match(/\</) != null) {
+                        throw new Error("<がXMLエスケープされていません。: " + getLineNumber(lastTagMatchIndex + lastTagMatchSize) + "行目から" + getLineNumber(tagMatch.index) + "行目までの間: " + rawText);
+                    }
+                    if (rawText.match(/\>/) != null) {
+                        throw new Error(">がXMLエスケープされていません。: " + getLineNumber(lastTagMatchIndex + lastTagMatchSize) + "行目から" + getLineNumber(tagMatch.index) + "行目までの間: " + rawText);
+                    }
+                    if (rawText.match(/\&[^#aqgl]|\&$/) != null) {
+                        throw new Error("&がXMLエスケープされていません。: " + getLineNumber(lastTagMatchIndex + lastTagMatchSize) + "行目から" + getLineNumber(tagMatch.index) + "行目までの間: " + rawText);
+                    }
+
+                    if (handler.rawText != undefined) {
+                        let lastStartTagName = tagNameStack.pop();
+                        if (lastStartTagName != undefined) {
+                            tagNameStack.push(lastStartTagName);
+
+                            let lastStartTagNamespace = tagNamespaceStack.pop();
+                           tagNamespaceStack.push(lastStartTagNamespace);
+                            if (lastStartTagNamespace == undefined) {
+                                throw new Error("ルート要素タグの外にテキストが存在します。: " + getLineNumber(lastTagMatchIndex + lastTagMatchSize) + "行目から" + getLineNumber(tagMatch.index) + "行目までの間: " + rawText);
+                            }
+
+                            let namespaceMap = namespaceMapStack.pop();
+                            namespaceMapStack.push(namespaceMap);
+                            if (namespaceMap == undefined) {
+                                throw new Error("ルート要素タグの外にテキストが存在します。: " + getLineNumber(lastTagMatchIndex + lastTagMatchSize) + "行目から" + getLineNumber(tagMatch.index) + "行目までの間: " + rawText);
+                            }
+
+                            handler.rawText(lastStartTagName, rawText, getLineNumber(lastTagMatchIndex), getLineNumber(tagMatch.index), lastStartTagNamespace, new Map(namespaceMap));
+                        } else if (rawText.match(/[^ \t\r\n]/) != null) {
+                            throw new Error("ルート要素タグの外にテキストが存在します。: " + getLineNumber(lastTagMatchIndex + lastTagMatchSize) + "行目から" + getLineNumber(tagMatch.index) + "行目までの間: " + rawText);
+                        } else {
+                            //ルート要素タグの外の空白や改行は無視
+                        }
+                    }
+                }
+            }
+
+            //開始タグ
+            if (substring.match(/^\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n][^\<\>]*[^\<\>\/]\>$|^\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*\>$/i) != null) {
+
+                let namespaceMap = namespaceMapStack.pop();
+                if (namespaceMap == undefined) {
+                    namespaceMap = new Map();
+                } else {
+                    namespaceMapStack.push(new Map(namespaceMap));
+                    namespaceMap = new Map(namespaceMap);
+                }
+
+                let tagNamespace = "";
+                let tagNamespacePrefix = "";
+                let tagName = substring.match(/([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*)/i)[0];
+                if (tagName.indexOf(":") == 0) {
+                    throw new Error("開始タグ名の最初が半角コロン(:)です。: " + getLineNumber(tagMatch.index) + "行目: " + tagName);
+                }
+                if (1 <= tagName.indexOf(":")) {
+                    const tagNameArray = tagName.split(":");
+                    tagNamespacePrefix = tagNameArray[0];
+                    tagName = tagNameArray[1];
+                }
+
+                if (tagName.match(/^xml/i) != null) {
+                    throw new Error("開始タグ名の最初がxmlです。: " + getLineNumber(tagMatch.index) + "行目: " + tagName);
+                }
+
+                if (tagNamespacePrefix == "") {
+                    tagNameStack.push(tagName);
+                } else {
+                    tagNameStack.push(tagNamespacePrefix + ":" + tagName);
+                }
+
+                let tagElementName = tagName;
+                if (tagNamespacePrefix != "") {
+                    tagElementName = tagNamespacePrefix + ":" + tagName;
+                }
+
+                let attributeString = substring.replace(/^\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]([^\<\>]*[^\/])\>$|^\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*\>$/i, "$1");
+                attributeString = attributeString.replaceAll(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
+                const attributeMap = new Map();
+                if (attributeString != "") {
+
+                    attributeString = attributeString + " ";
+
+
+                    //論理属性をXML形式に置換
+                    //
+                    const logicAttributeNameArray = [
+                        "multiple",
+                        "checked",
+                        "disabled",
+                        "readonly",
+                        "required",
+                        "inert",
+                        "popover",
+                        "open",
+                        "shadowrootclonable",
+                        "shadowrootcustomelementregistry",
+                        "shadowrootdelegatesfocus",
+                        "shadowrootreferencetarget",
+                        "shadowrootserializable",
+                        "headingreset",
+                        "compact",
+                        "reversed",
+                        "attributionsrc",
+                        "autoplay",
+                        "controls",
+                        "loop",
+                        "muted",
+                        "ismap",
+                        "disablepictureinpicture",
+                        "disableremoteplayback",
+                        "playsinline",
+                        "browsingtopics",
+                        "declare",
+                        "async",
+                        "defer",
+                        "nomodule",
+                        "autofocus",
+                        "formnovalidate",
+                        "novalidate"
+                    ];
+                    for (logicAttributeName of logicAttributeNameArray) {
+                        attributeString = attributeString.replaceAll(new RegExp("([ \t\r\n])(" + logicAttributeName + ")([ \\t\\r\\n>])", "gs"), '$1$2="$2"$3');
+                    }
+
+
+                    if (attributeString.match(/^([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*[\"\'].*[\"\'][ \t\r\n]+)+$/i) != null) {
+                        let lastAttributeMatchIndex = -1;
+                        let lastAttributeMatchSize = -1;
+                        attributeMatches = attributeString.matchAll(/([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\"[^\"]*\"[ \t\r\n]+)|([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\'[^\']*\'[ \t\r\n]+)|([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\"[^\"\']*\'[ \t\r\n]+)|([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\'[^\"\']*\"[ \t\r\n]+)/gi);
+                        for (const attributeMatch of attributeMatches) {
+
+                            if (0 <= lastAttributeMatchIndex && 0 <= lastAttributeMatchSize) {
+                                const rawData = attributeString.substring(lastAttributeMatchIndex + lastAttributeMatchSize, attributeMatch.index);
+
+                                if (rawData.match(/[^ \t\r\n]/) != null) {
+                                    throw new Error("開始タグの属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                                }
+                            } else if (1 <= attributeMatch.index) {
+                                const rawData = attributeString.substring(0, attributeMatch.index);
+
+                                if (rawData.match(/[^ \t\r\n]/) != null) {
+                                    throw new Error("開始タグの属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                                }
+                            }
+
+                            const attributeText = attributeMatch[0];
+                            let attributeNamespacePrefix = "";
+                            let attributeName = attributeText.replace(/^([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*)[ \t\r\n]*\=[ \t\r\n]*.*$/i, "$1");
+
+                            if (attributeName.indexOf(":") == 0) {
+                                throw new Error("属性名の最初が半角コロン(:)です。: " + getLineNumber(tagMatch.index) + "行目: " + attributeName);
+                            }
+                            if (1 <= attributeName.indexOf(":")) {
+                                const attributeNameArray = attributeName.split(":");
+                                attributeNamespacePrefix = attributeNameArray[0];
+                                attributeName = attributeNameArray[1];
+                            }
+
+                            let attributeValue = attributeText.replace(/^([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*)[ \t\r\n]*\=[ \t\r\n]*/i, "");
+                            const firstQuote = attributeValue.replace(/^([\"\']).+/, "$1");
+                            const lastQuote = attributeValue.replace(/.+([\"\'])[ \t\r\n]+$/, "$1");
+                            attributeValue = attributeValue.replaceAll(/^[\"\']|[\"\'][ \t\r\n]+$/g, "");
+
+                            if (firstQuote != lastQuote) {
+                                throw new Error("開始タグの属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                            }
+
+                            if (firstQuote == '"' && lastQuote == '"') {
+                                if (attributeValue.match(/"/) != null) {
+                                    throw new Error('開始タグの属性値で"がXMLエスケープされていません。: ' + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                                }
+                            } else if (firstQuote == "'" && lastQuote == "'") {
+                                if (attributeValue.match(/'/) != null) {
+                                    throw new Error("開始タグの属性値で'がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                                }
+                            }
+                            if (attributeValue.match(/\</) != null) {
+                                throw new Error("開始タグの属性値で<がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                            }
+                            if (attributeValue.match(/\>/) != null) {
+                                throw new Error("開始タグの属性値で>がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                            }
+                            if (attributeValue.match(/\&[^#aqgl]|\&$/) != null) {
+                                throw new Error("開始タグの属性値で&がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                            }
+
+                            if (attributeNamespacePrefix == "") {
+
+                                if (attributeMap.get(attributeName) != undefined) {
+                                    throw new Error("開始タグの属性が重複しています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                                }
+
+                                attributeMap.set(attributeName, attributeValue);
+
+                            } else {
+
+                                if (attributeMap.get(attributeNamespacePrefix + ":" + attributeName) != undefined) {
+                                    throw new Error("開始タグの属性が重複しています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeNamespacePrefix + ":" + attributeName + ": " + attributeString);
+                                }
+
+                                attributeMap.set(attributeNamespacePrefix + ":" + attributeName, attributeValue);
+                            }
+                            lastAttributeMatchIndex = attributeMatch.index;
+                            lastAttributeMatchSize = attributeMatch[0].length;
+
+                            if (attributeName == "xmlns") {
+                                tagNamespace = attributeValue;
+                            }
+
+                            if (attributeNamespacePrefix == "xmlns") {
+
+                                namespaceMap.set(attributeName, attributeValue);
+                            }
+                        }
+
+                        if (0 <= lastAttributeMatchIndex && 0 <= lastAttributeMatchSize) {
+                            const rawData = attributeString.substring(lastAttributeMatchIndex + lastAttributeMatchSize);
+
+                            if (rawData.match(/[^ \t\r\n]/) != null) {
+                                throw new Error("開始タグの属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                            }
+                        }
+
+                    } else {
+                        throw new Error("開始タグの属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                    }
+                }
+
+                namespaceMapStack.push(new Map(namespaceMap));
+
+                if (tagNamespacePrefix != "") {
+                    tagNamespace = namespaceMap.get(tagNamespacePrefix);
+                    if (tagNamespace == undefined) {
+                        throw new Error("開始タグの名前空間の接頭辞に対応するURIが不明です。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                    }
+                }
+
+                if (tagNamespace == "") {
+                    const lastTagNamespace = tagNamespaceStack.pop();
+                    if (lastTagNamespace == undefined) {
+                        tagNamespaceStack.push(tagNamespace);
+                    } else {
+                        tagNamespaceStack.push(lastTagNamespace);
+                        tagNamespace = lastTagNamespace;
+                        tagNamespaceStack.push(tagNamespace);
+                    }
+                } else {
+                    tagNamespaceStack.push(tagNamespace);
+                }
+
+                if (rootTagName == null) {
+                    rootTagName = tagElementName;
+
+                    if (handler.startRootTag != undefined) {
+                        handler.startRootTag(tagElementName, attributeMap, getLineNumber(tagMatch.index), tagNamespace, new Map(namespaceMap));
+                    }
+                } else {
+                    if (handler.startTag != undefined) {
+                        handler.startTag(tagElementName, attributeMap, getLineNumber(tagMatch.index), tagNamespace, new Map(namespaceMap));
+                    }
+                }
+
+            //開始終了タグ
+            } else if (substring.match(/^\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n][^\<\>]*\/\>$|^\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t]+\/\>$/i) != null) {
+
+                let namespaceMap = namespaceMapStack.pop();
+                if (namespaceMap == undefined) {
+                    namespaceMap = new Map();
+                } else {
+                    namespaceMapStack.push(new Map(namespaceMap));
+                    namespaceMap = new Map(namespaceMap);
+                }
+
+                let tagNamespace = "";
+                let tagNamespacePrefix = "";
+                let tagName = substring.match(/([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*)/i)[0];
+                if (tagName.indexOf(":") == 0) {
+                    throw new Error("開始終了タグ名の最初が半角コロン(:)です。: " + getLineNumber(tagMatch.index) + "行目: " + tagName);
+                }
+                if (1 <= tagName.indexOf(":")) {
+                    const tagNameArray = tagName.split(":");
+                    tagNamespacePrefix = tagNameArray[0];
+                    tagName = tagNameArray[1];
+                }
+
+                if (tagName.match(/^xml/i) != null) {
+                    throw new Error("開始終了タグ名の最初がxmlです。: " + getLineNumber(tagMatch.index) + "行目: " + tagName);
+                }
+
+                let tagElementName = tagName;
+                if (tagNamespacePrefix != "") {
+                    tagElementName = tagNamespacePrefix + ":" + tagName;
+                }
+
+                let attributeString = substring.replace(/^<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]([^\>]*)\/\>$|^<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*\/\>$/i, "$1");
+                attributeString = attributeString.replaceAll(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
+                const attributeMap = new Map();
+                if (attributeString != "") {
+
+                    attributeString = attributeString + " ";
+
+
+                    //論理属性をXML形式に置換
+                    //
+                    const logicAttributeNameArray = [
+                        "multiple",
+                        "checked",
+                        "disabled",
+                        "readonly",
+                        "required",
+                        "inert",
+                        "popover",
+                        "open",
+                        "shadowrootclonable",
+                        "shadowrootcustomelementregistry",
+                        "shadowrootdelegatesfocus",
+                        "shadowrootreferencetarget",
+                        "shadowrootserializable",
+                        "headingreset",
+                        "compact",
+                        "reversed",
+                        "attributionsrc",
+                        "autoplay",
+                        "controls",
+                        "loop",
+                        "muted",
+                        "ismap",
+                        "disablepictureinpicture",
+                        "disableremoteplayback",
+                        "playsinline",
+                        "browsingtopics",
+                        "declare",
+                        "async",
+                        "defer",
+                        "nomodule",
+                        "autofocus",
+                        "formnovalidate",
+                        "novalidate"
+                    ];
+                    for (logicAttributeName of logicAttributeNameArray) {
+                        attributeString = attributeString.replaceAll(new RegExp("([ \t\r\n])(" + logicAttributeName + ")([ \\t\\r\\n>])", "gs"), '$1$2="$2"$3');
+                    }
+
+
+                    if (attributeString.match(/^([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*[\"\'].*[\"\'][ \t\r\n]+)+$/i) != null) {
+                        let lastAttributeMatchIndex = -1;
+                        let lastAttributeMatchSize = -1;
+                        attributeMatches = attributeString.matchAll(/([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\"[^\"]*\"[ \t\r\n]+)|([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\'[^\']*\'[ \t\r\n]+)|([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\"[^\"\']*\'[ \t\r\n]+)|([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\'[^\"\']*\"[ \t\r\n]+)/gi);
+                        for (const attributeMatch of attributeMatches) {
+
+                            if (0 <= lastAttributeMatchIndex && 0 <= lastAttributeMatchSize) {
+
+                                const rawData = attributeString.substring(lastAttributeMatchIndex + lastAttributeMatchSize, attributeMatch.index);
+
+                                if (rawData.match(/[^ \t\r\n]/) != null) {
+                                    throw new Error("開始終了タグの属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                                }
+                            } else if (1 <= attributeMatch.index) {
+                                const rawData = attributeString.substring(0, attributeMatch.index);
+
+                                if (rawData.match(/[^ \t\r\n]/) != null) {
+                                    throw new Error("開始終了タグの属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                                }
+                            }
+
+                            const attributeText = attributeMatch[0];
+                            let attributeNamespacePrefix = "";
+                            let attributeName = attributeText.replace(/^([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*)[ \t\r\n]*\=[ \t\r\n]*.*$/i, "$1");
+
+                            if (attributeName.indexOf(":") == 0) {
+                                throw new Error("属性名の最初が半角コロン(:)です。: " + getLineNumber(tagMatch.index) + "行目: " + attributeName);
+                            }
+                            if (1 <= attributeName.indexOf(":")) {
+                                const attributeNameArray = attributeName.split(":");
+                                attributeNamespacePrefix = attributeNameArray[0];
+                                attributeName = attributeNameArray[1];
+                            }
+
+                            let attributeValue = attributeText.replace(/^([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*)[ \t\r\n]*\=[ \t\r\n]*/i, "");
+                            const firstQuote = attributeValue.replace(/^([\"\']).+/, "$1");
+                            const lastQuote = attributeValue.replace(/.+([\"\'])[ \t\r\n]+$/, "$1");
+                            attributeValue = attributeValue.replaceAll(/^[\"\']|[\"\'][ \t\r\n]+$/g, "");
+
+                            if (firstQuote != lastQuote) {
+                                throw new Error("開始終了タグの属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                            }
+
+                            if (firstQuote == '"' && lastQuote == '"') {
+                                if (attributeValue.match(/"/) != null) {
+                                    throw new Error('開始終了タグの属性値で"がXMLエスケープされていません。: ' + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                                }
+                            } else if (firstQuote == "'" && lastQuote == "'") {
+                                if (attributeValue.match(/'/) != null) {
+                                    throw new Error("開始終了タグの属性値で'がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                                }
+                            }
+                            if (attributeValue.match(/\</) != null) {
+                                throw new Error("開始終了タグの属性値で<がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                            }
+                            if (attributeValue.match(/\>/) != null) {
+                                throw new Error("開始終了タグの属性値で>がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                            }
+                            if (attributeValue.match(/\&[^#aqgl]|\&$/) != null) {
+                                throw new Error("開始終了タグの属性値で&がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                            }
+
+                            if (attributeMap.get(attributeName) != undefined) {
+                                throw new Error("開始終了タグの属性が重複しています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                            }
+
+                            if (attributeNamespacePrefix == "") {
+
+                                if (attributeMap.get(attributeName) != undefined) {
+                                    throw new Error("開始終了タグの属性が重複しています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeName + ": " + attributeString);
+                                }
+
+                                attributeMap.set(attributeName, attributeValue);
+
+                            } else {
+
+                                if (attributeMap.get(attributeNamespacePrefix + ":" + attributeName) != undefined) {
+                                    throw new Error("開始終了タグの属性が重複しています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeNamespacePrefix + ":" + attributeName + ": " + attributeString);
+                                }
+
+                                attributeMap.set(attributeNamespacePrefix + ":" + attributeName, attributeValue);
+                            }
+                            lastAttributeMatchIndex = attributeMatch.index;
+                            lastAttributeMatchSize = attributeMatch[0].length;
+
+                            if (attributeName == "xmlns") {
+                                tagNamespace = attributeValue;
+                            }
+
+                            if (attributeNamespacePrefix == "xmlns") {
+
+                                namespaceMap.set(attributeName, attributeValue);
+                            }
+                        }
+
+                        if (0 <= lastAttributeMatchIndex && 0 <= lastAttributeMatchSize) {
+                            const rawData = attributeString.substring(lastAttributeMatchIndex + lastAttributeMatchSize);
+
+                            if (rawData.match(/[^ \t\r\n]/) != null) {
+                                throw new Error("開始終了タグの属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                            }
+                        }
+
+                    } else {
+                        throw new Error("開始終了タグの属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                    }
+                }
+
+                if (tagNamespacePrefix != "") {
+                    tagNamespace = namespaceMap.get(tagNamespacePrefix);
+                    if (tagNamespace == undefined) {
+                        throw new Error("開始終了タグの名前空間の接頭辞に対応するURIが不明です。: " + getLineNumber(tagMatch.index) + "行目: " + tagElementName + ": " + attributeString);
+                    }
+                }
+
+                if (tagNamespace == "") {
+                    const lastTagNamespace = tagNamespaceStack.pop();
+                    if (lastTagNamespace != undefined) {
+                        tagNamespaceStack.push(lastTagNamespace);
+                        tagNamespace = lastTagNamespace;
+                    }
+                }
+
+                if (rootTagName == null) {
+                    rootTagName = tagName;
+
+                    if (handler.startEndRootTag != undefined) {
+                        handler.startEndRootTag(tagName, attributeMap, getLineNumber(tagMatch.index), tagNamespace, new Map(namespaceMap));
+                    }
+                } else {
+                    if (handler.startEndTag != undefined) {
+                        handler.startEndTag(tagName, attributeMap, getLineNumber(tagMatch.index), tagNamespace, new Map(namespaceMap));
+                    }
+                }
+
+            //終了タグ
+            } else if (substring.match(/^\<\/[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*\>$/i) != null) {
+
+                let namespaceMap = namespaceMapStack.pop();
+                if (namespaceMap == undefined) {
+                    throw new Error("終了タグに対応する開始タグが無いです。: " + getLineNumber(tagMatch.index) + "行目: " + substring);
+                } else {
+                    namespaceMap = new Map(namespaceMap);
+                }
+
+                const tagName = substring.replace(/^\<\/([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*)\>$/i, "$1");
+
+                const lastStartTagName = tagNameStack.pop();
+                if (lastStartTagName == undefined) {
+                    throw new Error("終了タグに対応する開始タグが無いです。: " + getLineNumber(tagMatch.index) + "行目: " + tagName);
+                } else if (lastStartTagName != tagName) {
+                    throw new Error("終了タグに対応する開始タグが無いです。: " + getLineNumber(tagMatch.index) + "行目: " + tagName + ": 直前の開始タグ: " + lastStartTagName);
+                }
+
+                let tagNamespace = tagNamespaceStack.pop();
+                if (tagNamespace == undefined) {
+                    throw new Error("終了タグに対応する開始タグが無いです。: " + getLineNumber(tagMatch.index) + "行目: " + tagName);
+                }
+
+                if (handler.endTag != undefined) {
+                    handler.endTag(tagName, getLineNumber(tagMatch.index), tagNamespace, new Map(namespaceMap));
+                }
+
+            //XML宣言文
+            } else if (substring.match(/^\<\?xml [^\<\>]+\?\>$/) != null) {
+
+                if (tagMatch.index != 0) {
+                    throw new Error("XML宣言文はファイルの最初に書く必要が有ります。: " + getLineNumber(tagMatch.index) + "行目: " + tagMatch[0]);
+                }
+                let attributeString = substring.replace(/^\<\?xml ([^\>]+)\?\>$/, "$1");
+                attributeString = attributeString.replaceAll(/^[ \t]+|[ \t]+$/g, "");
+                const attributeMap = new Map();
+                if (attributeString != "") {
+
+                    attributeString = attributeString + " ";
+
+                    if (attributeString.match(/^([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*[\"\'].*[\"\'][ \t\r\n]+)+$/i) != null) {
+                        let lastAttributeMatchIndex = -1;
+                        let lastAttributeMatchSize = -1;
+                        attributeMatches = attributeString.matchAll(/([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\"[^\"]*\"[ \t\r\n]+)|([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\'[^\']*\'[ \t\r\n]+)|([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\"[^\"\']*\'[ \t\r\n]+)|([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]*\=[ \t\r\n]*\'[^\"\']*\"[ \t\r\n]+)/gi);
+                        for (const attributeMatch of attributeMatches) {
+
+                            if (0 <= lastAttributeMatchIndex && 0 <= lastAttributeMatchSize) {
+                                const rawData = attributeString.substring(lastAttributeMatchIndex + lastAttributeMatchSize, attributeMatch.index);
+
+                                if (rawData.match(/[^ \t\r\n]/) != null) {
+                                    throw new Error("XML宣言文の属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + attributeString);
+                                }
+                            } else if (1 <= attributeMatch.index) {
+                                const rawData = attributeString.substring(0, attributeMatch.index);
+
+                                if (rawData.match(/[^ \t\r\n]/) != null) {
+                                    throw new Error("XML宣言文の属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + attributeString);
+                                }
+                            }
+
+
+                            const attributeText = attributeMatch[0];
+                            const attributeName = attributeText.replace(/^([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*)[ \t\r\n]*\=[ \t\r\n]*.*$/i, "$1");
+                            let attributeValue = attributeText.replace(/^([a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*)[ \t\r\n]*\=[ \t\r\n]*/i, "");
+                            const firstQuote = attributeValue.replace(/^([\"\']).+/, "$1");
+                            const lastQuote = attributeValue.replace(/.+([\"\'])[ \t\r\n]+$/, "$1");
+                            attributeValue = attributeValue.replaceAll(/^[\"\']|[\"\'][ \t\r\n]+$/g, "");
+
+                            if (firstQuote != lastQuote) {
+                                throw new Error("XML宣言文の属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + attributeString);
+                            }
+
+                            if (firstQuote == '"' && lastQuote == '"') {
+                                if (attributeValue.match(/"/) != null) {
+                                    throw new Error('XML宣言文の属性値で"がXMLエスケープされていません。: ' + getLineNumber(tagMatch.index) + "行目: " + attributeName + ": " + attributeString);
+                                }
+                            } else if (firstQuote == "'" && lastQuote == "'") {
+                                if (attributeValue.match(/'/) != null) {
+                                    throw new Error("XML宣言文の属性値で'がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + attributeName + ": " + attributeString);
+                                }
+                            }
+                            if (attributeValue.match(/\</) != null) {
+                                throw new Error("XML宣言文の属性値で<がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + attributeName + ": " + attributeString);
+                            }
+                            if (attributeValue.match(/\>/) != null) {
+                                throw new Error("XML宣言文の属性値で>がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + attributeName + ": " + attributeString);
+                            }
+                            if (attributeValue.match(/\&[^#aqgl]|\&$/) != null) {
+                                throw new Error("XML宣言文の属性値で&がXMLエスケープされていません。: " + getLineNumber(tagMatch.index) + "行目: " + attributeName + ": " + attributeString);
+                            }
+
+                            if (attributeMap.get(attributeName) != undefined) {
+                                throw new Error("XML宣言文の属性が重複しています。: " + getLineNumber(tagMatch.index) + "行目: " + attributeName + ": " + attributeString);
+                            }
+
+                            attributeMap.set(attributeName, attributeValue);
+
+                            lastAttributeMatchIndex = attributeMatch.index;
+                            lastAttributeMatchSize = attributeMatch[0].length;
+                        }
+
+                        if (0 <= lastAttributeMatchIndex && 0 <= lastAttributeMatchSize) {
+                            const rawData = attributeString.substring(lastAttributeMatchIndex + lastAttributeMatchSize);
+
+                            if (rawData.match(/[^ \t\r\n]/) != null) {
+                                throw new Error("XML宣言文の属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + attributeString);
+                            }
+                        }
+
+                    } else {
+                        throw new Error("XML宣言文の属性の記述が誤っています。: " + getLineNumber(tagMatch.index) + "行目: " + attributeString);
+                    }
+                }
+
+                const xmlDeclarationAttributeNameArray = ["version", "encoding", "standalone"];
+                const attributeNameArray = Array.from(attributeMap.keys());
+                for (const name of attributeNameArray) {
+                    if (xmlDeclarationAttributeNameArray.includes(name) == false) {
+                        throw new Error("XML宣言文にversion、encoding、standalone以外の属性が存在します。: " + getLineNumber(tagMatch.index) + "行目: " + attributeString);
+                    }
+                }
+                if (attributeNameArray.length <= 0) {
+                    throw new Error("XML宣言文にversion属性が無いです。: " + getLineNumber(tagMatch.index) + "行目: " + attributeString);
+                }
+                if (1 <= attributeNameArray.length) {
+                    if (attributeNameArray[0] != "version") {
+                        throw new Error("XML宣言文の最初の属性がversionではないです。: " + getLineNumber(tagMatch.index) + "行目: " + attributeString);
+                    }
+                    const xmlVersion = attributeMap.get("version");
+                    if (xmlVersion != "1.0" && xmlVersion != "1.1") {
+                        throw new Error("XML宣言文のversion属性値が1.0でも1.1でもないです。: " + getLineNumber(tagMatch.index) + "行目: " + attributeString);
+                    }
+                }
+                if (attributeNameArray.length == 3) {
+                    if (attributeNameArray[1] != "encoding") {
+                        throw new Error("XML宣言文の属性のversion、encoding、standaloneという順序に反しています。: " + getLineNumber(tagMatch.index) + "行目: " + attributeString);
+                    }
+                }
+                const xmlStandaloneYesNo = attributeMap.get("standalone");
+                if (xmlStandaloneYesNo != undefined && xmlStandaloneYesNo != "yes" && xmlStandaloneYesNo != "no") {
+                    throw new Error("XML宣言文のstandalone属性値がyesでもnoでもないです。: " + getLineNumber(tagMatch.index) + "行目: " + attributeString);
+                }
+
+                if (handler.xmlDeclaration != undefined) {
+                    handler.xmlDeclaration(attributeMap, getLineNumber(tagMatch.index));
+                }
+
+            //XML型宣言文
+            } else if (substring.match(/^\<\![^\<\>\-\[][^\<\>]+\>$/) != null) {
+
+                if (handler.xmlTypeDeclaration != undefined) {
+                    handler.xmlTypeDeclaration(substring, getLineNumber(tagMatch.index));
+                }
+
+            //コメント
+            } else if (substring.match(/^\<\!\-\-.*\-\-\>$/) != null) {
+
+                const comment = substring.replace(/^<!-- ?(.*) ?--\>$/, "$1");
+                if (comment.match(/--/) != null) {
+                    throw new Error("コメントの中に--は書けません。: " + getLineNumber(tagMatch.index) + "行目: " + comment);
+                }
+
+                if (handler.comment != undefined) {
+                    handler.comment(comment, getLineNumber(tagMatch.index));
+                }
+
+            //CDATAセクション
+            } else if (substring.match(/^\<\!\[CDATA\[.*\]\]\>$/) != null) {
+
+                let namespaceMap = namespaceMapStack.pop();
+                if (namespaceMap == undefined) {
+                    throw new Error("ルート要素タグの外にCDATAセクションが存在します。: " + getLineNumber(tagMatch.index) + "行目: " + substring);
+                } else {
+                    namespaceMapStack.push(new Map(namespaceMap));
+                    namespaceMap = new Map(namespaceMap);
+                }
+
+                const cdataSection = substring.replace(/^\<\!\[CDATA\[(.*)\]\]\>$/, "$1");
+                if (cdataSection.match(/\]\]/) != null) {
+                    throw new Error("CDATAセクションの中に]]は書けません。: " + getLineNumber(tagMatch.index) + "行目: " + cdataSection);
+                }
+
+                if (handler.cdataSection != undefined) {
+                    let lastStartTagName = tagNameStack.pop();
+                    if (lastStartTagName != undefined) {
+                        tagNameStack.push(lastStartTagName);
+                    } else {
+                        throw new Error("ルート要素タグの外にCDATAセクションが存在します。: " + getLineNumber(tagMatch.index) + "行目: " + cdataSection);
+                    }
+
+                    let tagNamespace = tagNamespaceStack.pop();
+                    tagNamespaceStack.push(tagNamespace);
+                    if (tagNamespace == undefined) {
+                        throw new Error("ルート要素タグの外にCDATAセクションが存在します。: " + getLineNumber(tagMatch.index) + "行目: " + cdataSection);
+                    }
+
+                    handler.cdataSection(lastStartTagName, cdataSection, getLineNumber(tagMatch.index), tagNamespace, new Map(namespaceMap));
+                }
+            }
+
+            lastTagMatchIndex = tagMatch.index;
+            lastTagMatchSize = tagMatch[0].length;
+        }
+        if (handler.endDocument != undefined) {
+            handler.endDocument();
+        }
+    };
+}
+
+
+
+
+$("parse").onclick = async () => {
+
+    const files = $("file").files;
+
+    if (files.length == 0) {
+        $("message").innerHTML = "NG: XHTMLファイルを選択してください。";
+        return;
+    }
+
+    const xhtmlSaxParser = new XhtmlSaxParser();
+
+    for (let index = 0; index < files.length; index++) {
+        const file = files[index];
+
+        const text = await file.text();
+
+        try {
+            xhtmlSaxParser.parse(text);
+        } catch (error) {
+            $("message").innerHTML = escapeHtml("NG: " + file.name + ": " + error.message);
+            throw error;
+        }
+    }
+
+    $("message").innerHTML = "Maybe OK: 整形式のXHTMLのようです。";
+};
+
+
+        </script>
+    </body>
+</html>
