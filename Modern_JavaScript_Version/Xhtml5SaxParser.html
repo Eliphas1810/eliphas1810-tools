@@ -137,6 +137,8 @@ function XhtmlSaxParser() {
         //SVGを削除
         //MathMLを削除
         //
+        //改行を維持したまま削除
+        //
         const deleteContentTagNameArray = [
             "script",
             "style",
@@ -144,7 +146,12 @@ function XhtmlSaxParser() {
             "math"
         ];
         for (deleteContentTagName of deleteContentTagNameArray) {
-            string = string.replaceAll(new RegExp("(<" + deleteContentTagName + "[^>]*>).+(</" + deleteContentTagName + ">)", "gs"), "$1$2");
+            //削除内容を抽出
+            let deleteContent = string.replaceAll(new RegExp(".*<" + deleteContentTagName + "[^>]*>(.+)</" + deleteContentTagName + ">.*", "gs"), "$1");
+            //削除内容の改行以外を削除
+            deleteContent = deleteContent.replaceAll(/[^\r\n]+/g, "");
+            //改行を維持したまま置換
+            string = string.replaceAll(new RegExp("(<" + deleteContentTagName + "[^>]*>).+(</" + deleteContentTagName + ">)", "gs"), "$1" + deleteContent + "$2");
         }
 
 
@@ -561,6 +568,7 @@ function XhtmlSaxParser() {
             }
             return (lineBreakIndexArray.length + 1);
         };
+
 
         const tagMatches = string.matchAll(/\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t\r\n]?[^\<\>]*[^\<\>\/]\>|\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*\>|\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t][^\<\>]*\/\>|\<[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*[ \t]+\/\>|\<\/[a-z_]?[a-z_0-9\.\-]*\:?[a-z_][a-z_0-9\.\-]*\>|\<\?xml [^\<\>]+\?\>|\<\![^\<\>\-C][^\<\>]+\>|\<!\-\-.*\-\-\>|\<\!\[CDATA\[.*\]\]\>/gi);
 
