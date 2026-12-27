@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+    <head>
+        <meta charset="UTF-8" />
+        <title>画像の色を変更</title>
+    </head>
+    <body>
+        <div>
+            画像選択　<input type="file" id="file" />
+        </div>
+        <br />
+        <div>
+            <button type="button" id="show">画像と色一覧を表示</button>
+        </div>
+        <br />
+        <div>
+            <button type="button" id="save">画像を保存</button>
+        </div>
+        <br />
+        <p id="message"></p>
+        <br />
+        <canvas id="canvas" width="2048" height="2048"></canvas>
+        <br />
+        <div id="colors"></div>
+        <br />
+        <div>
+            <button type="button" id="change">画像の色を変更</button>
+        </div>
+
+
+        <script>
+
+
+const $ = (id) => {
+    return document.getElementById(id);
+};
+
+
+const escapeHtml = (string) => {
+    return string
+        .replaceAll(/&/g, "&amp;")
+        .replaceAll(/"/g, "&quot;")
+        .replaceAll(/'/g, "&#39;")
+        .replaceAll(/</g, "&lt;")
+        .replaceAll(/>/g, "&gt;")
+    ;
+};
+
+
+let colorCodeSet = new Set();
+
+
+$("show").onclick = async () => {
+
+    colorCodeSet = new Set();
+
+    $("message").innerHTML = "";
+
+    const files = $("file").files;
+
+    if (files.length == 0) {
+        $("message").innerHTML = "画像ファイルを選択してください。";
+        return;
+    }
+
+    $("colors").innerHTML = "";
+
+    const file = files[0];
+
+
+    const image = new Image();
+    image.addEventListener("load", () => {
+        const context = $("canvas").getContext("2d");
+        context.drawImage(image, 0, 0);
+
+        const imageData = context.getImageData(0, 0, $("canvas").width, $("canvas").height);
+        const data = imageData.data;
+
+        for (let index = 0; index < data.length; index += 4) {
+            const red = data[index].toString(16).padStart(2, "0");
+            const green = data[index + 1].toString(16).padStart(2, "0");
+            const blue = data[index + 2].toString(16).padStart(2, "0");
+            const alpha = data[index + 3].toString(16).padStart(2, "0"); //不透明度。0 = 00は透明。ff = 255は不透明。
+
+            colorCodeSet.add("#" + red + green + blue + alpha);
+        }
+
+        for (const colorCode of colorCodeSet) {
+
+            $("colors").appendChild(document.createElement("br"));
+
+            const divElement = document.createElement("div");
+
+            const spanElement = document.createElement("span");
+            spanElement.innerHTML = "■";
+            spanElement.style.color = colorCode;
+
+            divElement.appendChild(spanElement);
+
+            const arrowSpanElement = document.createElement("span");
+            arrowSpanElement.innerHTML = "　⇒　";
+
+            divElement.appendChild(arrowSpanElement);
+
+            const currentColorCodeSpanElement = document.createElement("span");
+            currentColorCodeSpanElement.innerHTML = "■";
+            currentColorCodeSpanElement.style.color = colorCode;
+            currentColorCodeSpanElement.id = "currentColorCode" + colorCode.replace(/^#/, "");
+
+            divElement.appendChild(currentColorCodeSpanElement);
+
+            const hiddenInputElement = document.createElement("input");
+            hiddenInputElement.type = "hidden";
+            hiddenInputElement.value = colorCode;
+            hiddenInputElement.id = "beforeColorCode" + colorCode.replace(/^#/, "");
+
+            divElement.appendChild(hiddenInputElement);
+
+            const inputElement = document.createElement("input");
+            inputElement.type = "text";
+            inputElement.value = colorCode;
+            inputElement.id = "afterColorCode" + colorCode.replace(/^#/, "");
+            inputElement.onchange = () => {
+                var afterColorCode = $("afterColorCode" + colorCode.replace(/^#/, "")).value;
+                if (afterColorCode.match(/^#[0-9a-f]{8}$/i) != null) {
+                    $("currentColorCode" + colorCode.replace(/^#/, "")).style.color = afterColorCode.toLowerCase();
+                }
+            };
+
+            divElement.appendChild(inputElement);
+
+            const whiteButtonElement = document.createElement("button");
+            whiteButtonElement.type = "button";
+            whiteButtonElement.innerHTML = "白";
+            whiteButtonElement.onclick = () => {
+                $("afterColorCode" + colorCode.replace(/^#/, "")).value = "#ffffffff";
+                $("currentColorCode" + colorCode.replace(/^#/, "")).style.color = "#ffffffff";
+            };
+
+            divElement.appendChild(whiteButtonElement);
+
+            const blackButtonElement = document.createElement("button");
+            blackButtonElement.type = "button";
+            blackButtonElement.innerHTML = "黒";
+
+            divElement.appendChild(blackButtonElement);
+            blackButtonElement.onclick = () => {
+                $("afterColorCode" + colorCode.replace(/^#/, "")).value = "#000000ff";
+                $("currentColorCode" + colorCode.replace(/^#/, "")).style.color = "#000000ff";
+            };
+
+            const transparentButtonElement = document.createElement("button");
+            transparentButtonElement.type = "button";
+            transparentButtonElement.innerHTML = "透明";
+            transparentButtonElement.onclick = () => {
+                $("afterColorCode" + colorCode.replace(/^#/, "")).value = "#ffffff00";
+                $("currentColorCode" + colorCode.replace(/^#/, "")).style.color = "#ffffff00";
+            };
+
+            divElement.appendChild(transparentButtonElement);
+
+            $("colors").appendChild(divElement);
+        }
+    });
+    if (file.name.match(/\.png$/i) != null) {
+        image.src = "data:image/png;base64," + new Uint8Array(await file.arrayBuffer()).toBase64();
+    } else if (file.name.match(/\.jpe?g$/i) != null) {
+        image.src = "data:image/jpeg;base64," + new Uint8Array(await file.arrayBuffer()).toBase64();
+    } else {
+        $("message").innerHTML = "PNGとJPEG以外の画像には非対応です。";
+        return;
+    }
+
+
+    $("message").innerHTML = "";
+};
+
+
+$("save").onclick = async () => {
+    const aElement = document.createElement("a");
+    aElement.href = $("canvas").toDataURL("image/png");
+    aElement.download = "HTML-canvas.png";
+    aElement.click();
+};
+
+
+$("change").onclick = async () => {
+
+    const changeColorCodeMap = new Map();
+    for (const colorCode of colorCodeSet) {
+        const beforeColorCode = $("beforeColorCode" + colorCode.replace(/^#/, "")).value;
+        const afterColorCode = $("afterColorCode" + colorCode.replace(/^#/, "")).value;
+        if (afterColorCode.match(/^#[0-9a-f]{8}$/) != null) {
+            if (beforeColorCode != afterColorCode) {
+                changeColorCodeMap.set(beforeColorCode, afterColorCode);
+            }
+        }
+    }
+
+
+    const context = $("canvas").getContext("2d");
+    const imageData = context.getImageData(0, 0, $("canvas").width, $("canvas").height);
+    const data = imageData.data;
+
+    for (let index = 0; index < data.length; index += 4) {
+        const red = data[index].toString(16).padStart(2, "0");
+        const green = data[index + 1].toString(16).padStart(2, "0");
+        const blue = data[index + 2].toString(16).padStart(2, "0");
+        const alpha = data[index + 3].toString(16).padStart(2, "0");
+
+        const colorCode = "#" + red + green + blue + alpha;
+
+        if (changeColorCodeMap.keys().includes(colorCode)) {
+            afterColorCode = changeColorCodeMap.get(colorCode);
+
+            const newRed = afterColorCode.replace(/^#([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}$/i, "$1");
+            const newGreen = afterColorCode.replace(/^#[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}$/i, "$1");
+            const newBlue = afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}$/i, "$1");
+            const newAlpha = afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})$/i, "$1");
+
+            data[index] = newRed;
+            data[index + 1] = newGreen;
+            data[index + 2] = newBlue;
+            data[index + 3] = newAlpha;
+        }
+    }
+
+    context.putImageData(imageData, 0, 0);
+};
+
+
+        </script>
+    </body>
+</html>
