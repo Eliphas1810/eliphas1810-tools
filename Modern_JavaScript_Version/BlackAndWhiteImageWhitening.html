@@ -35,7 +35,7 @@
         <br />
         <p id="message"></p>
         <br />
-        <canvas id="canvas" width="2048" height="2048"></canvas>
+        <canvas id="canvas"></canvas>
 
 
         <script>
@@ -57,6 +57,10 @@ const escapeHtml = (string) => {
 };
 
 
+let imageWidth = 0;
+let imageHeight = 0;
+
+
 $("show").onclick = async () => {
 
     $("message").innerHTML = "";
@@ -73,6 +77,13 @@ $("show").onclick = async () => {
 
     const image = new Image();
     image.addEventListener("load", () => {
+
+        imageWidth = image.naturalWidth;
+        imageHeight = image.naturalHeight;
+
+        $("canvas").width = imageWidth;
+        $("canvas").height = imageHeight;
+
         const context = $("canvas").getContext("2d");
         context.drawImage(image, 0, 0);
     });
