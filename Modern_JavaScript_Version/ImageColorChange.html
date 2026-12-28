@@ -19,7 +19,7 @@
         <br />
         <p id="message"></p>
         <br />
-        <canvas id="canvas" width="2048" height="2048"></canvas>
+        <canvas id="canvas"></canvas>
         <br />
         <div id="colors"></div>
         <br />
@@ -50,6 +50,10 @@ const escapeHtml = (string) => {
 let colorCodeSet = new Set();
 
 
+let imageWidth = 0;
+let imageHeight = 0;
+
+
 $("show").onclick = async () => {
 
     colorCodeSet = new Set();
@@ -70,6 +74,13 @@ $("show").onclick = async () => {
 
     const image = new Image();
     image.addEventListener("load", () => {
+
+        imageWidth = image.naturalWidth;
+        imageHeight = image.naturalHeight;
+
+        $("canvas").width = imageWidth;
+        $("canvas").height = imageHeight;
+
         const context = $("canvas").getContext("2d");
         context.drawImage(image, 0, 0);
 
