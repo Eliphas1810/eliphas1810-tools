@@ -226,10 +226,10 @@ $("change").onclick = async () => {
         if (changeColorCodeMap.keys().includes(colorCode)) {
             afterColorCode = changeColorCodeMap.get(colorCode);
 
-            const newRed = afterColorCode.replace(/^#([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}$/i, "$1") - 0;
-            const newGreen = afterColorCode.replace(/^#[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}$/i, "$1") - 0;
-            const newBlue = afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}$/i, "$1") - 0;
-            const newAlpha = afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})$/i, "$1") - 0;
+            const newRed = parseInt(afterColorCode.replace(/^#([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}$/i, "$1"), 16);
+            const newGreen = parseInt(afterColorCode.replace(/^#[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}$/i, "$1"), 16);
+            const newBlue = parseInt(afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}$/i, "$1"), 16);
+            const newAlpha = parseInt(afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})$/i, "$1"), 16);
 
             data[index] = newRed;
             data[index + 1] = newGreen;
