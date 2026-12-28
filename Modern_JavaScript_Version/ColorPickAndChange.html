@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ja">
+    <head>
+        <meta charset="UTF-8" />
+        <title>画像の色の取得と変更</title>
+    </head>
+    <body>
+        <div>
+            画像選択　<input type="file" id="file" />
+        </div>
+        <br />
+        <div>
+            <button type="button" id="show">画像を表示</button>
+        </div>
+        <br />
+        <div id="colors">
+            <div>
+                <span style="color: #ffffffff; background-color: gray;">■#ffffffff</span>
+                <button type="button" id="copyWhite">コピー</button>
+                <button type="button" id="setWhiteToAfter">変更後の色に設定</button>
+            </div>
+            <div>
+                <span style="color: #000000ff;">■#000000ff</span>
+                <button type="button" id="copyBlack">コピー</button>
+                <button type="button" id="setBlackToAfter">変更後の色に設定</button>
+            </div>
+            <div>
+                <span>透明#ffffff00</span>
+                <button type="button" id="copyTransparent">コピー</button>
+                <button type="button" id="setTransparentToAfter">変更後の色に設定</button>
+            </div>
+        </div>
+        <br />
+        <div>
+            <span id="beforeColorSample">■</span><input type="text" id="beforeColor" />　⇒　<span id="afterColorSample">■</span><input type="text" id="afterColor" />
+        </div>
+        <br />
+        <div>
+            <button type="button" id="change">画像の色を変更</button>
+        </div>
+        <br />
+        <div>
+            <button type="button" id="save">画像を保存</button>
+        </div>
+        <br />
+        <canvas id="canvas" width="1" height="1"></canvas>
+        <br />
+        <p id="message"></p>
+
+
+        <script>
+
+
+const $ = (id) => {
+    return document.getElementById(id);
+};
+
+
+const escapeHtml = (string) => {
+    return string
+        .replaceAll(/&/g, "&amp;")
+        .replaceAll(/"/g, "&quot;")
+        .replaceAll(/'/g, "&#39;")
+        .replaceAll(/</g, "&lt;")
+        .replaceAll(/>/g, "&gt;")
+    ;
+};
+
+
+
+let fileNameWithoutExtension = "";
+
+let imageWidth = 0;
+let imageHeight = 0;
+
+
+$("show").onclick = async () => {
+
+    fileNameWithoutExtension = "";
+
+    $("message").innerHTML = "";
+
+    const files = $("file").files;
+
+    if (files.length == 0) {
+        $("message").innerHTML = "画像ファイルを選択してください。";
+        return;
+    }
+
+    const file = files[0];
+
+    fileNameWithoutExtension = file.name.replace(/\.[^\.]+$/, "");
+
+    const image = new Image();
+    image.addEventListener("load", () => {
+
+        imageWidth = image.naturalWidth;
+        imageHeight = image.naturalHeight;
+
+        $("canvas").width = imageWidth;
+        $("canvas").height = imageHeight;
+
+        const context = $("canvas").getContext("2d");
+        context.drawImage(image, 0, 0);
+    });
+    if (file.name.match(/\.png$/i) != null) {
+        image.src = "data:image/png;base64," + new Uint8Array(await file.arrayBuffer()).toBase64();
+    } else if (file.name.match(/\.jpe?g$/i) != null) {
+        image.src = "data:image/jpeg;base64," + new Uint8Array(await file.arrayBuffer()).toBase64();
+    } else {
+        fileNameWithoutExtension = "";
+        $("message").innerHTML = "PNGとJPEG以外の画像には非対応です。";
+        return;
+    }
+
+
+    $("message").innerHTML = "";
+};
+
+
+$("save").onclick = async () => {
+    const aElement = document.createElement("a");
+    aElement.href = $("canvas").toDataURL("image/png");
+    aElement.download = fileNameWithoutExtension + ".png";
+    aElement.click();
+};
+
+
+$("change").onclick = async () => {
+
+    const beforeColorCode = $("beforeColor").value;
+    const afterColorCode = $("afterColor").value;
+
+    if (beforeColorCode.match(/^#[0-9a-f]{8}$/) == null) {
+        return;
+    }
+    if (afterColorCode.match(/^#[0-9a-f]{8}$/) == null) {
+        return;
+    }
+
+    const beforeRed = parseInt(beforeColorCode.replace(/^#([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}$/, "$1"), 16);
+    const beforeGreen = parseInt(beforeColorCode.replace(/^#[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}$/, "$1"), 16);
+    const beforeBlue = parseInt(beforeColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}$/, "$1"), 16);
+    const beforeAlpha = parseInt(beforeColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})$/, "$1"), 16);
+
+    const afterRed = parseInt(afterColorCode.replace(/^#([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}$/, "$1"), 16);
+    const afterGreen = parseInt(afterColorCode.replace(/^#[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}$/, "$1"), 16);
+    const afterBlue = parseInt(afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}$/, "$1"), 16);
+    const afterAlpha = parseInt(afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})$/, "$1"), 16);
+
+    const context = $("canvas").getContext("2d");
+    const imageData = context.getImageData(0, 0, $("canvas").width, $("canvas").height);
+    const data = imageData.data;
+
+    for (let index = 0; index < data.length; index += 4) {
+        let red = data[index];
+        let green = data[index + 1];
+        let blue = data[index + 2];
+        let alpha = data[index + 3];
+
+        if (
+            red == beforeRed
+            &&
+            green == beforeGreen
+            &&
+            blue == beforeBlue
+            &&
+            alpha == beforeAlpha
+        ) {
+            data[index] = afterRed;
+            data[index + 1] = afterGreen;
+            data[index + 2] = afterBlue;
+            data[index + 3] = afterAlpha;
+        }
+    }
+
+    context.putImageData(imageData, 0, 0);
+};
+
+
+$("canvas").onclick = (event) => {
+
+    const boundingClientRect = $("canvas").getBoundingClientRect();
+    const x = event.clientX - boundingClientRect.left;
+    const y = event.clientY - boundingClientRect.top;
+
+    const context = $("canvas").getContext("2d");
+    const imageData = context.getImageData(x, y, 1, 1);
+    const data = imageData.data;
+
+    const red = data[0];
+    const green = data[1];
+    const blue = data[2];
+    const alpha = data[3];
+
+    const colorCode = "#" + red.toString(16).padStart(2, "0") + green.toString(16).padStart(2, "0") + blue.toString(16).padStart(2, "0") + alpha.toString(16).padStart(2, "0");
+
+    const divElement = document.createElement("div");
+
+    const spanElement = document.createElement("span");
+    spanElement.innerHTML = "■" + colorCode;
+    spanElement.style.color = colorCode;
+
+    divElement.appendChild(spanElement);
+
+    const copyButtonElement = document.createElement("button");
+    copyButtonElement.type = "button";
+    copyButtonElement.innerHTML = "コピー";
+    copyButtonElement.onclick = () => {
+        navigator.clipboard.writeText(colorCode);
+    };
+
+    divElement.appendChild(copyButtonElement);
+
+    const setBeforeButtonElement = document.createElement("button");
+    setBeforeButtonElement.type = "button";
+    setBeforeButtonElement.innerHTML = "変更前の色に設定";
+    setBeforeButtonElement.onclick = () => {
+        $("beforeColor").value = colorCode;
+        $("beforeColorSample").style.color = colorCode;
+    };
+
+    divElement.appendChild(setBeforeButtonElement);
+
+    const setAfterButtonElement = document.createElement("button");
+    setAfterButtonElement.type = "button";
+    setAfterButtonElement.innerHTML = "変更後の色に設定";
+    setAfterButtonElement.onclick = () => {
+        $("afterColor").value = colorCode;
+        $("afterColorSample").style.color = colorCode;
+    };
+
+    divElement.appendChild(setAfterButtonElement);
+
+    $("colors").appendChild(divElement);
+};
+
+
+$("copyWhite").onclick = () => {
+    navigator.clipboard.writeText("#ffffffff");
+};
+
+
+$("setWhiteToAfter").onclick = () => {
+    $("afterColor").value = "#ffffffff";
+    $("afterColorSample").style.color = "#ffffffff";
+};
+
+
+$("copyBlack").onclick = () => {
+    navigator.clipboard.writeText("#000000ff");
+};
+
+
+$("setBlackToAfter").onclick = () => {
+    $("afterColor").value = "#000000ff";
+    $("afterColorSample").style.color = "#000000ff";
+};
+
+
+$("copyTransparent").onclick = () => {
+    navigator.clipboard.writeText("#ffffff00");
+};
+
+
+$("setTransparentToAfter").onclick = () => {
+    $("afterColor").value = "#ffffff00";
+    $("afterColorSample").style.color = "#ffffff00";
+};
+
+
+$("beforeColor").onchange = () => {
+    const beforeColorCode = $("beforeColor").value;
+    if (beforeColorCode.match(/^#[0-9a-f]{8}$/) != null) {
+        $("beforeColorSample").style.color = beforeColorCode;
+    } else {
+        $("beforeColorSample").style.color = "#000000ff";
+    }
+};
+
+
+$("afterColor").onchange = () => {
+    const afterColorCode = $("afterColor").value;
+    if (afterColorCode.match(/^#[0-9a-f]{8}$/) != null) {
+        $("afterColorSample").style.color = afterColorCode;
+    } else {
+        $("afterColorSample").style.color = "#000000ff";
+    }
+};
+
+
+        </script>
+    </body>
+</html>
