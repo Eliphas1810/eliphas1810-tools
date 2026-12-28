@@ -85,6 +85,8 @@ $("show").onclick = async () => {
             colorCodeSet.add("#" + red + green + blue + alpha);
         }
 
+        colorCodeSet = new Set(Array.from(colorCodeSet).sort());
+
         for (const colorCode of colorCodeSet) {
 
             $("colors").appendChild(document.createElement("br"));
@@ -92,7 +94,7 @@ $("show").onclick = async () => {
             const divElement = document.createElement("div");
 
             const spanElement = document.createElement("span");
-            spanElement.innerHTML = "■";
+            spanElement.innerHTML = "■" + colorCode;
             spanElement.style.color = colorCode;
 
             divElement.appendChild(spanElement);
@@ -213,10 +215,10 @@ $("change").onclick = async () => {
         if (changeColorCodeMap.keys().includes(colorCode)) {
             afterColorCode = changeColorCodeMap.get(colorCode);
 
-            const newRed = afterColorCode.replace(/^#([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}$/i, "$1");
-            const newGreen = afterColorCode.replace(/^#[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}$/i, "$1");
-            const newBlue = afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}$/i, "$1");
-            const newAlpha = afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})$/i, "$1");
+            const newRed = afterColorCode.replace(/^#([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}$/i, "$1") - 0;
+            const newGreen = afterColorCode.replace(/^#[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}[0-9a-f]{2}$/i, "$1") - 0;
+            const newBlue = afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})[0-9a-f]{2}$/i, "$1") - 0;
+            const newAlpha = afterColorCode.replace(/^#[0-9a-f]{2}[0-9a-f]{2}[0-9a-f]{2}([0-9a-f]{2})$/i, "$1") - 0;
 
             data[index] = newRed;
             data[index + 1] = newGreen;
