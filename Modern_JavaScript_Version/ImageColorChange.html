@@ -49,12 +49,15 @@ const escapeHtml = (string) => {
 
 let colorCodeSet = new Set();
 
+let fileNameWithoutExtension = "";
 
 let imageWidth = 0;
 let imageHeight = 0;
 
 
 $("show").onclick = async () => {
+
+    fileNameWithoutExtension = "";
 
     colorCodeSet = new Set();
 
@@ -71,6 +74,7 @@ $("show").onclick = async () => {
 
     const file = files[0];
 
+    fileNameWithoutExtension = file.name.replace(/\.[^\.]+$/, "");
 
     const image = new Image();
     image.addEventListener("load", () => {
@@ -180,6 +184,7 @@ $("show").onclick = async () => {
     } else if (file.name.match(/\.jpe?g$/i) != null) {
         image.src = "data:image/jpeg;base64," + new Uint8Array(await file.arrayBuffer()).toBase64();
     } else {
+        fileNameWithoutExtension = "";
         $("message").innerHTML = "PNGとJPEG以外の画像には非対応です。";
         return;
     }
@@ -192,7 +197,7 @@ $("show").onclick = async () => {
 $("save").onclick = async () => {
     const aElement = document.createElement("a");
     aElement.href = $("canvas").toDataURL("image/png");
-    aElement.download = "HTML-canvas.png";
+    aElement.download = fileNameWithoutExtension + ".png";
     aElement.click();
 };
 
