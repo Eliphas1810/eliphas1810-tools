@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ja">
+    <head>
+        <meta charset="UTF-8" />
+        <title>白黒画像の美白</title>
+    </head>
+    <body>
+        <div>
+            画像選択　<input type="file" id="file" />
+        </div>
+        <br />
+        <div>
+            <button type="button" id="show">画像を表示</button>
+        </div>
+        <br />
+        <p>黒レベル(黒レベルの色より黒い色は真っ黒にします。)</p>
+        <div>
+            <span id="blackLevel">■30</span><input type="range" id="blackLevelSlider" min="0" max="254" value="30" step="1" style="width: 90%; height: 90%;" />
+        </div>
+        <br />
+        <p>白レベル(白レベルの色より白い色は真っ白にします。)</p>
+        <div>
+            <span id="whiteLevel">■180</span><input type="range" id="whiteLevelSlider" min="1" max="255" value="180" step="1" style="width: 90%; height: 90%;" />
+        </div>
+        <br />
+        <p>(黒レベルより明るく白レベルより暗い色は引き伸ばされます。)</p>
+        <br />
+        <div>
+            <button type="button" id="whiten">白黒画像を美白</button>
+        </div>
+        <br />
+        <div>
+            <button type="button" id="save">画像を保存</button>
+        </div>
+        <br />
+        <p id="message"></p>
+        <br />
+        <canvas id="canvas" width="2048" height="2048"></canvas>
+
+
+        <script>
+
+
+const $ = (id) => {
+    return document.getElementById(id);
+};
+
+
+const escapeHtml = (string) => {
+    return string
+        .replaceAll(/&/g, "&amp;")
+        .replaceAll(/"/g, "&quot;")
+        .replaceAll(/'/g, "&#39;")
+        .replaceAll(/</g, "&lt;")
+        .replaceAll(/>/g, "&gt;")
+    ;
+};
+
+
+$("show").onclick = async () => {
+
+    $("message").innerHTML = "";
+
+
+    const files = $("file").files;
+
+    if (files.length == 0) {
+        $("message").innerHTML = "画像ファイルを選択してください。";
+        return;
+    }
+
+    const file = files[0];
+
+    const image = new Image();
+    image.addEventListener("load", () => {
+        const context = $("canvas").getContext("2d");
+        context.drawImage(image, 0, 0);
+    });
+    if (file.name.match(/\.png$/i) != null) {
+        image.src = "data:image/png;base64," + new Uint8Array(await file.arrayBuffer()).toBase64();
+    } else if (file.name.match(/\.jpe?g$/i) != null) {
+        image.src = "data:image/jpeg;base64," + new Uint8Array(await file.arrayBuffer()).toBase64();
+    } else {
+        $("message").innerHTML = "PNGとJPEG以外の画像には非対応です。";
+        return;
+    }
+
+
+    $("message").innerHTML = "";
+};
+
+
+$("blackLevel").style.color = "#1e1e1e";
+$("blackLevelSlider").onchange = () => {
+    const blackLevel = $("blackLevelSlider").value - 0;
+    $("blackLevel").innerHTML = "■" + blackLevel;
+    $("blackLevel").style.color = "#" + blackLevel.toString(16) + blackLevel.toString(16) + blackLevel.toString(16);
+    let whiteLevel = $("whiteLevelSlider").value - 0;
+    if (whiteLevel <= blackLevel) {
+        whiteLevel = blackLevel + 1;
+    }
+    $("whiteLevelSlider").value = whiteLevel;
+};
+
+
+$("whiteLevel").style.color = "#b4b4b4";
+$("whiteLevelSlider").onchange = () => {
+    const whiteLevel = $("whiteLevelSlider").value - 0;
+    $("whiteLevel").innerHTML = "■" + whiteLevel;
+    $("whiteLevel").style.color = "#" + whiteLevel.toString(16) + whiteLevel.toString(16) + whiteLevel.toString(16);
+    let blackLevel = $("blackLevelSlider").value - 0;
+    if (whiteLevel <= blackLevel) {
+        blackLevel = whiteLevel - 1;
+    }
+    $("blackLevelSlider").value = blackLevel;
+};
+
+
+$("whiten").onclick = async () => {
+
+    const blackLevel = $("blackLevelSlider").value - 0;
+    const whiteLevel = $("whiteLevelSlider").value - 0;
+    //
+    //念のためチェック
+    if (whiteLevel <= blackLevel) {
+        throw new Error("白レベルが黒レベルよりも小さいのはエラーです。: 白レベル: " + whiteLevel + ": 黒レベル: " + blackLevel);
+    }
+
+    const context = $("canvas").getContext("2d");
+    const imageData = context.getImageData(0, 0, $("canvas").width, $("canvas").height);
+    const data = imageData.data;
+
+    for (let index = 0; index < data.length; index += 4) {
+        let red = data[index];
+        let green = data[index + 1];
+        let blue = data[index + 2];
+        let alpha = data[index + 3];
+
+        //本来のRGBは比例直線ですが、人の目は指数関数的に刺激を受けてしまうため、PNG画像やJPEG画像はガンマ補正がされています。
+        //ガンマ2.2でガンマ補正されるのが一般的です。
+        //
+        //ガンマ1.0より大きい場合は明るく成ります。
+        //ガンマ1.0は変化無しです。
+        //ガンマ1.0より小さい場合は暗く成ります。
+        //
+        //そのため、画像の画素を操作する前に逆ガンマ補正する必要が有ります。
+        //逆ガンマ補正せずに画像の画素を操作すると、色がおかしく成ります。
+        //
+        //逆ガンマ補正
+        //
+        red = Math.round(Math.pow(red / 255.0, 1.0 / 2.2) * 255.0);
+        green = Math.round(Math.pow(green / 255.0, 1.0 / 2.2) * 255.0);
+        blue = Math.round(Math.pow(blue / 255.0, 1.0 / 2.2) * 255.0);
+
+
+        //グレースケール化
+        let grayscale = Math.round((red * 0.299) + (green * 0.587) + (blue * 0.114));
+        red = grayscale;
+        green = grayscale;
+        blue = grayscale;
+
+
+        //レベル補正
+        red = Math.min(255, Math.max(0, ((red - blackLevel) / (whiteLevel - blackLevel)) * 255));
+        green = Math.min(255, Math.max(0, ((green - blackLevel) / (whiteLevel - blackLevel)) * 255));
+        blue = Math.min(255, Math.max(0, ((blue - blackLevel) / (whiteLevel - blackLevel)) * 255));
+
+
+        //本来のRGBは比例直線ですが、人の目は指数関数的に刺激を受けてしまうため、PNG画像やJPEG画像はガンマ補正する必要が有ります。
+        //ガンマ2.2でガンマ補正されるのが一般的です。
+        //
+        //ガンマ1.0より大きい場合は明るく成ります。
+        //ガンマ1.0は変化無しです。
+        //ガンマ1.0より小さい場合は暗く成ります。
+        //
+        //ガンマ補正
+        //
+        red = Math.round(Math.pow(red / 255.0, 2.2) * 255.0);
+        green = Math.round(Math.pow(green / 255.0, 2.2) * 255.0);
+        blue = Math.round(Math.pow(blue / 255.0, 2.2) * 255.0);
+
+        data[index] = red;
+        data[index + 1] = green;
+        data[index + 2] = blue;
+        data[index + 3] = alpha;
+    }
+
+    context.putImageData(imageData, 0, 0);
+};
+
+
+$("save").onclick = async () => {
+    const aElement = document.createElement("a");
+    aElement.href = $("canvas").toDataURL("image/png");
+    aElement.download = "HTML-canvas.png";
+    aElement.click();
+};
+
+
+        </script>
+    </body>
+</html>
